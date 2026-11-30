@@ -37,6 +37,8 @@ def init_filter_state(regions, categories, subcategories):
         st.session_state.view_mode = st.session_state.get("saved_view_mode", "카드")
     if "applied_filters" not in st.session_state:
         st.session_state.applied_filters = _snapshot()
+    if "main_menu" not in st.session_state:
+        st.session_state.main_menu = "관광지 검색"
     if "last_search_mode" not in st.session_state:
         st.session_state.last_search_mode = "filter"
     if "map_epoch" not in st.session_state:

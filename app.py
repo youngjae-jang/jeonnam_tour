@@ -8,6 +8,7 @@ from filters import render_sidebar
 from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
 from components.map_view import render_map
+from components.itinerary_view import render_itinerary_page
 from services.hybrid_search import hybrid_search
 from services.semantic_index import build_index, load_index, signature, DEFAULT_INDEX_DIR
 
@@ -36,12 +37,29 @@ def main():
     subcategories = sorted(service_df.subcategory.dropna().unique().tolist())
     init_filter_state(regions, categories, subcategories)
 
+    if st.session_state.current_page != "detail":
+        with st.sidebar:
+            st.radio("메뉴", ["관광지 검색", "AI 여행 추천"], key="main_menu")
     if st.session_state.current_page == "detail":
         try:
             secrets = st.secrets
         except Exception:
             secrets = None
         render_detail(service_df, get_restaurant_api_key(secrets))
+        return
+
+    if st.session_state.get("main_menu") == "AI 여행 추천":
+        semantic = None
+        if os.getenv("OPENAI_API_KEY"):
+            try:
+                index_file = DEFAULT_INDEX_DIR / "tours.faiss"
+                if index_file.is_file():
+                    semantic = _cached_faiss_load(
+                        signature(service_df), index_file.stat().st_mtime_ns, service_df
+                    )
+            except (ImportError, OSError, RuntimeError):
+                semantic = None
+        render_itinerary_page(service_df, semantic=semantic)
         return
 
     render_sidebar(regions, categories, subcategories)
