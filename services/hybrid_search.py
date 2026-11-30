@@ -42,7 +42,7 @@ def bm25_rank(df: pd.DataFrame, query: str, limit: int = CANDIDATE_LIMIT) -> lis
         return []
     # Exact-looking names with numerals must not match only generic Hangul bi-grams.
     numerical = [token for token in q if token.isdigit()]
-    if numerical and not all(any(term in token for token in corpus_item) for term in numerical for corpus_item in corpus):
+    if numerical and not all(any(term in doc for doc in corpus) for term in numerical):
         return []
     scores = BM25Okapi(corpus).get_scores(q)
     ordered = sorted(
