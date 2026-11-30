@@ -62,7 +62,7 @@ def main():
     st.radio("검색 결과 보기", ["카드", "지도"], key="view_mode", horizontal=True, on_change=save_view_mode)
     if st.session_state.view_mode == "지도":
         st.subheader("🗺️ 검색 결과 지도")
-        render_map(filtered, interactive=True, map_key="tour_results_map")
+        render_map(filtered, interactive=True, map_key=f"tour_results_map_{st.session_state.map_epoch}")
     else:
         render_cards(filtered, PAGE_SIZE)
     render_table(filtered)
