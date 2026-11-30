@@ -10,7 +10,7 @@ from streamlit_folium import st_folium
 from data_service import valid_map_points
 from state import select_tour
 
-_MARKER_ID = re.compile(r"(?:^|\\s)ID:([0-9]+)$")
+_MARKER_ID = re.compile(r"(?:^|\s)ID:([0-9]+)$")
 
 
 def marker_id_from_event(event, valid_ids):
