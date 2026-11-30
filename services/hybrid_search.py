@@ -40,6 +40,10 @@ def bm25_rank(df: pd.DataFrame, query: str, limit: int = CANDIDATE_LIMIT) -> lis
     q = tokenize(query)
     if not q or not any(qterm in set(doc) for doc in corpus for qterm in q):
         return []
+    # Exact-looking names with numerals must not match only generic Hangul bi-grams.
+    numerical = [token for token in q if token.isdigit()]
+    if numerical and not all(any(term in token for token in corpus_item) for term in numerical for corpus_item in corpus):
+        return []
     scores = BM25Okapi(corpus).get_scores(q)
     ordered = sorted(
         ((str(row["contentid"]), float(score), i) for i, ((_, row), score) in enumerate(zip(df.iterrows(), scores)) if score > 0),
@@ -69,6 +73,9 @@ def hybrid_search(df: pd.DataFrame, query: str, semantic=None, limit: int = CAND
     if df.empty or not query.strip():
         return SearchResult(df.copy(), "filter", 0, 0)
 
+    from config import EXCLUDED_TOUR_IDS
+    # Defense in depth: even a direct caller cannot surface reviewed excluded IDs.
+    df = df.loc[~df["contentid"].astype(str).isin(EXCLUDED_TOUR_IDS)].copy()
     valid_ids = {str(cid) for cid in df["contentid"]}
     lexical = bm25_rank(df, query, limit=limit)
     semantic_ids: list[str] = []
