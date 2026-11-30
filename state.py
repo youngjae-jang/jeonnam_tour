@@ -16,7 +16,13 @@ def _snapshot():
 def init_filter_state(regions, categories, subcategories):
     for key, default in DEFAULT_FILTERS.items():
         if key not in st.session_state:
-            st.session_state[key] = default.copy() if isinstance(default, list) else default
+            st.session_state[key] = (
+                st.session_state.applied_filters.get(key, default)
+                if "applied_filters" in st.session_state and key in FILTER_KEYS
+                else default.copy() if isinstance(default, list) else default
+            )
+            if isinstance(st.session_state[key], list):
+                st.session_state[key] = list(st.session_state[key])
     for key, choices in (("regions", regions), ("categories", categories), ("subcategories", subcategories)):
         st.session_state[key] = [value for value in st.session_state[key] if value in choices]
     if "favorites" not in st.session_state:
