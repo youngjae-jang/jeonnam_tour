@@ -5,6 +5,7 @@ there is no pickle deserialization. Query requires a local trusted index.
 """
 from __future__ import annotations
 import hashlib
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
@@ -64,6 +65,12 @@ def build_index(df, index_dir=DEFAULT_INDEX_DIR):
     return len(ids)
 
 
+@lru_cache(maxsize=128)
+def _cached_query_embedding(query):
+    """Avoid repeat OpenAI API calls for unchanged searches and page navigation."""
+    return tuple(_embed([query])[0])
+
+
 class FaissTourSearch:
     def __init__(self, index, ids):
         self.index = index
@@ -77,7 +84,7 @@ class FaissTourSearch:
         valid_ids = {str(cid) for cid in valid_ids}
         if not valid_ids:
             return []
-        q = np.asarray(_embed([query]), dtype="float32")
+        q = np.asarray([_cached_query_embedding(query)], dtype="float32")
         faiss.normalize_L2(q)
         # Filter after search, retrieving the whole small corpus when constrained.
         distances, indexes = self.index.search(q, len(self.ids))
