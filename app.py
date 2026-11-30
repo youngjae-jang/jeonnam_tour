@@ -1,4 +1,5 @@
 """Jeonnam tourism dashboard: search cards, dedicated detail, and state restoration."""
+import os
 import streamlit as st
 from config import DATA_FILE, get_restaurant_api_key
 from data_service import load_data, apply_filters, service_tours
@@ -54,7 +55,7 @@ def main():
         semantic = None
         semantic_status = "BM25"
         try:
-            semantic = load_index(service_df)
+            semantic = load_index(service_df) if os.getenv("OPENAI_API_KEY") else None
             if semantic is not None:
                 semantic_status = "BM25 + FAISS + RRF"
         except ImportError:
@@ -85,7 +86,7 @@ def main():
         st.caption("FAISS는 선택 사항입니다. 기존 로컬 인덱스가 없다면 BM25만으로 검색합니다.")
         st.caption("인덱스 생성 시 OpenAI 임베딩 API 비용이 발생합니다. 실행 버튼을 눌렀을 때만 생성합니다.")
         if st.button("FAISS 인덱스 생성 또는 재생성", key="build_faiss_index"):
-            if not __import__("os").getenv("OPENAI_API_KEY"):
+            if not os.getenv("OPENAI_API_KEY"):
                 st.error("OPENAI_API_KEY 환경변수를 먼저 설정하세요.")
             else:
                 try:
