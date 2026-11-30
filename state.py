@@ -34,7 +34,7 @@ def init_filter_state(regions, categories, subcategories):
     if "result_page" not in st.session_state:
         st.session_state.result_page = 1
     if "view_mode" not in st.session_state:
-        st.session_state.view_mode = "카드"
+        st.session_state.view_mode = st.session_state.get("saved_view_mode", "카드")
     if "applied_filters" not in st.session_state:
         st.session_state.applied_filters = _snapshot()
 
@@ -72,3 +72,7 @@ def select_tour(record_id):
 def back_to_results():
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
+
+
+def save_view_mode():
+    st.session_state.saved_view_mode = st.session_state.view_mode
