@@ -2,7 +2,7 @@
 import streamlit as st
 from config import DATA_FILE, get_restaurant_api_key
 from data_service import load_data, apply_filters, service_tours
-from state import init_filter_state
+from state import init_filter_state, save_view_mode
 from filters import render_sidebar
 from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
@@ -59,7 +59,7 @@ def main():
         st.info("조건에 맞는 관광지가 없습니다. 필터를 초기화해 보세요.")
         return
 
-    st.radio("검색 결과 보기", ["카드", "지도"], key="view_mode", horizontal=True)
+    st.radio("검색 결과 보기", ["카드", "지도"], key="view_mode", horizontal=True, on_change=save_view_mode)
     if st.session_state.view_mode == "지도":
         st.subheader("🗺️ 검색 결과 지도")
         render_map(filtered)
