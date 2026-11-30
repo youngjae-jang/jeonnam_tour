@@ -1,46 +1,93 @@
-"""개별 관광지 카드 및 선택 상세정보."""
+"""Tour search cards and dedicated detail screen."""
+import math
 import streamlit as st
-from state import toggle_favorite, select_tour
+from state import toggle_favorite, select_tour, back_to_results
 from components.restaurant_view import render_restaurants
+from components.map_view import render_map
+
+PAGE_SIZE = 10
 
 
-def render_cards(df, show_n):
-    st.subheader('🏝️ 관광지 둘러보기')
-    rows = df.head(show_n)
-    if rows.empty: st.info('조건에 맞는 관광지가 없습니다.');return
-    for start in range(0,len(rows),3):
-        cols = st.columns(3,gap='medium')
-        for col,(_,r) in zip(cols,rows.iloc[start:start+3].iterrows()):
+def page_slice(df, page=1, page_size=PAGE_SIZE):
+    """Return a clamped page and subset in the existing ranked order."""
+    total_pages = max(1, math.ceil(len(df) / page_size))
+    page = max(1, min(int(page), total_pages))
+    start = (page - 1) * page_size
+    return page, total_pages, df.iloc[start:start + page_size]
+
+
+def render_cards(df, show_n=PAGE_SIZE):
+    st.subheader("🏝️ 관광지 둘러보기")
+    if df.empty:
+        st.info("조건에 맞는 관광지가 없습니다.")
+        return
+    # Legacy callers can supply show_n; the search UI uses fixed 10 per page.
+    page, pages, rows = page_slice(df, st.session_state.get("result_page", 1), show_n)
+    st.session_state.result_page = page
+    st.caption(f"총 {len(df)}건 · {page}/{pages}페이지 · 페이지당 {show_n}건")
+    for start in range(0, len(rows), 2):
+        cols = st.columns(2, gap="medium")
+        for col, (_, tour) in zip(cols, rows.iloc[start:start + 2].iterrows()):
             with col:
                 with st.container(border=True):
-                    if r['firstimage']:
-                        st.image(r['firstimage'],use_container_width=True)
+                    if tour["firstimage"]:
+                        st.image(tour["firstimage"], use_container_width=True)
                     else:
-                        st.info('🖼️ 등록된 사진이 없습니다.')
-                    st.markdown('**'+str(r['title'])+'**')
-                    st.caption(f"📍 {r['region']} · {r['category']} · {r['subcategory']}")
-                    a,b=st.columns(2)
-                    id_ = str(r['record_id'])
-                    a.button('★ 즐겨찾기 해제' if id_ in st.session_state.favorites else '☆ 즐겨찾기',key=f'fav_{start}_{id_}',on_click=toggle_favorite,args=(id_,),use_container_width=True)
-                    b.button('상세보기',key=f'detail_{start}_{id_}',on_click=select_tour,args=(id_,),use_container_width=True)
+                        st.info("🖼️ 등록된 사진이 없습니다.")
+                    st.markdown("**" + str(tour["title"]) + "**")
+                    st.caption(f"📍 {tour['region']} · {tour['subcategory']}")
+                    buttons = st.columns(2)
+                    tour_id = str(tour["record_id"])
+                    buttons[0].button(
+                        "★ 즐겨찾기 해제" if tour_id in st.session_state.favorites else "☆ 즐겨찾기",
+                        key=f"fav_{tour_id}", on_click=toggle_favorite, args=(tour_id,), use_container_width=True,
+                    )
+                    buttons[1].button(
+                        "상세보기", key=f"detail_{tour_id}", on_click=select_tour,
+                        args=(tour_id,), use_container_width=True,
+                    )
+    if pages > 1:
+        previous, center, following = st.columns([1, 2, 1])
+        previous.button(
+            "◀ 이전", key="result_prev", disabled=page <= 1,
+            on_click=_set_page, args=(page - 1,), use_container_width=True,
+        )
+        center.caption(f"페이지 {page} / {pages}")
+        following.button(
+            "다음 ▶", key="result_next", disabled=page >= pages,
+            on_click=_set_page, args=(page + 1,), use_container_width=True,
+        )
 
-def render_detail(df, restaurant_api_key=''):
-    chosen = str(st.session_state.get('selected_tour',''))
-    if not chosen:return
-    match=df[df['record_id'].eq(chosen)]
-    if match.empty:
-        # 검색 결과에서 제외된 관광지는 선택 상태를 해제해 오래된 상세 정보가 남지 않게 한다.
-        st.session_state.selected_tour = ''
+
+def _set_page(page):
+    st.session_state.result_page = page
+
+
+def render_detail(df, restaurant_api_key=""):
+    """Render one dedicated detail view. No other search cards share the screen."""
+    chosen = str(st.session_state.get("selected_tour", ""))
+    if not chosen:
         return
-    r=match.iloc[0]
-    with st.expander('📌 선택한 관광지 상세정보',expanded=True):
-        st.subheader(str(r['title']))
-        st.write('**주소:**',r['addr1'])
-        st.write('**지역 / 유형:**',r['region'],'/',r['category'],'/',r['subcategory'])
-        st.write('**관광지 ID:**',r['contentid'])
-        render_restaurants(r, restaurant_api_key)
-        if r['firstimage']: st.image(r['firstimage'],width=480)
-        if str(r.get('description','')).strip(): st.write(r['description'])
-        else: st.caption('원본 데이터에 상세 소개가 없어 기본 정보만 표시합니다.')
-
-
+    match = df[df["record_id"].astype(str).eq(chosen)]
+    if match.empty:
+        st.session_state.selected_tour = ""
+        st.session_state.current_page = "search"
+        return
+    tour = match.iloc[0]
+    st.button("← 검색 결과로 돌아가기", key="back_to_search", on_click=back_to_results)
+    st.subheader(str(tour["title"]))
+    st.write("**주소:**", tour["addr1"])
+    st.write("**지역 / 유형:**", tour["region"], "/", tour["category"], "/", tour["subcategory"])
+    st.write("**관광지 ID:**", tour["contentid"])
+    if tour["firstimage"]:
+        st.image(tour["firstimage"], use_container_width=True)
+    else:
+        st.info("등록된 사진이 없습니다.")
+    description = str(tour.get("description", "")).strip()
+    if description and description.lower() not in ("nan", "none"):
+        st.write(description)
+    else:
+        st.caption("원본 데이터에 상세 소개가 없어 기본 정보만 표시합니다.")
+    st.subheader("🗺️ 관광지 위치")
+    render_map(match)
+    render_restaurants(tour, restaurant_api_key)
