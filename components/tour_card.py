@@ -74,7 +74,7 @@ def render_detail(df, restaurant_api_key=""):
         st.session_state.current_page = "search"
         return
     tour = match.iloc[0]
-    st.button("← 검색 결과로 돌아가기", key="back_to_search", on_click=back_to_results)
+    st.button("← 이전 화면으로 돌아가기", key="back_to_search", on_click=back_to_results)
     st.subheader(str(tour["title"]))
     st.write("**주소:**", tour["addr1"])
     st.write("**지역 / 유형:**", tour["region"], "/", tour["category"], "/", tour["subcategory"])
