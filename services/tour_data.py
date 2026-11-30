@@ -1,7 +1,7 @@
 """Tour CSV loading and filtering without Streamlit dependencies."""
 import pandas as pd
 
-from config import category_label, subcategory_label
+from config import category_label, subcategory_label, EXCLUDED_TOUR_IDS
 from services.validation import map_valid_mask, validate_schema
 
 
@@ -59,3 +59,8 @@ def region_counts(df):
 
 def valid_map_points(df):
     return df.loc[map_valid_mask(df)].copy()
+
+
+def service_tours(df):
+    """Return approved tourist-facing rows, preserving the raw CSV dataframe."""
+    return df.loc[~df["contentid"].astype(str).isin(EXCLUDED_TOUR_IDS)].copy().reset_index(drop=True)
