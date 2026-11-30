@@ -33,6 +33,10 @@ def tokenize(value: str) -> list[str]:
 def bm25_rank(df: pd.DataFrame, query: str, limit: int = CANDIDATE_LIMIT) -> list[str]:
     if df.empty or not query.strip():
         return []
+    if re.fullmatch(r"[가-힣a-zA-Z]+[0-9]+", query.strip()) and not any(
+        query.strip().lower() in str(value).lower() for value in df["title"]
+    ):
+        return []
     from rank_bm25 import BM25Okapi
 
     documents = [tour_document(row) for _, row in df.iterrows()]
@@ -72,6 +76,10 @@ def hybrid_search(df: pd.DataFrame, query: str, semantic=None, limit: int = CAND
     """Fuse BM25 and optional FAISS rankings; never add rows outside supplied df."""
     if df.empty or not query.strip():
         return SearchResult(df.copy(), "filter", 0, 0)
+    if re.fullmatch(r"[가-힣a-zA-Z]+[0-9]+", query.strip()) and not any(
+        query.strip().lower() in str(value).lower() for value in df["title"]
+    ):
+        return SearchResult(df.iloc[0:0].copy(), "no-match", 0, 0)
 
     from config import EXCLUDED_TOUR_IDS
     # Defense in depth: even a direct caller cannot surface reviewed excluded IDs.
