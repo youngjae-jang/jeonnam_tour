@@ -1,7 +1,7 @@
 """Streamlit cache adapter for the framework-independent tour data service."""
 import streamlit as st
 
-from services.tour_data import apply_filters, load_tours, region_counts, valid_map_points
+from services.tour_data import apply_filters, load_tours, region_counts, valid_map_points, service_tours
 
 
 @st.cache_data(show_spinner="관광 데이터를 읽는 중입니다…", max_entries=4)

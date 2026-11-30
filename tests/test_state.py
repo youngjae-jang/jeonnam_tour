@@ -35,7 +35,9 @@ def test_reset_resets_filters_but_preserves_favorites(fresh_session):
     for key, default in DEFAULT_FILTERS.items():
         assert fresh_session[key] == default
     assert fresh_session['favorites'] == ['a']
-    assert fresh_session['selected_tour'] == 'a'
+    assert fresh_session['selected_tour'] == ''
+    assert fresh_session['current_page'] == 'search'
+    assert fresh_session['result_page'] == 1
 
 
 def test_favorite_add_and_remove(fresh_session):

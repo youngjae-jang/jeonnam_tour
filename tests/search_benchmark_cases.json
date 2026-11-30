@@ -1,0 +1,183 @@
+[
+  {
+    "id": "T01",
+    "question": "가거도 관광지 정보를 알려줘",
+    "type": "exact",
+    "confirmed_ids": [
+      "127480"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T02",
+    "question": "광양 매화마을을 찾아줘",
+    "type": "exact",
+    "confirmed_ids": [
+      "126669"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T03",
+    "question": "여수 해상케이블카 위치는?",
+    "type": "exact",
+    "confirmed_ids": [
+      "1997202"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T04",
+    "question": "오동도 관련 관광지를 찾아줘",
+    "type": "related",
+    "confirmed_ids": [
+      "129152",
+      "2752381"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T05",
+    "question": "담양호를 검색해 줘",
+    "type": "excluded",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T06",
+    "question": "여수의 자연·경관 관광지 5곳",
+    "type": "filter",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T07",
+    "question": "담양의 역사·문화 관광지 5곳",
+    "type": "filter",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T08",
+    "question": "목포 관광시설·휴양 관광지 5곳",
+    "type": "filter",
+    "confirmed_ids": [
+      "2656482",
+      "1957612",
+      "2707901",
+      "2663184",
+      "2733133"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T09",
+    "question": "여수의 자연유산·지질 관광지",
+    "type": "filter",
+    "confirmed_ids": [
+      "319704"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T10",
+    "question": "고흥의 교육체험 관광지",
+    "type": "filter",
+    "confirmed_ids": [
+      "2673827"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T11",
+    "question": "여수에서 해수욕장을 추천해 줘",
+    "type": "keyword",
+    "confirmed_ids": [
+      "2723663",
+      "128753",
+      "126280"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T12",
+    "question": "강진에서 서원을 찾아줘",
+    "type": "keyword",
+    "confirmed_ids": [
+      "1957353",
+      "1957357",
+      "1957397",
+      "1957409",
+      "1957426",
+      "1957473"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T13",
+    "question": "화순의 고인돌 유적을 알려줘",
+    "type": "keyword",
+    "confirmed_ids": [
+      "127190"
+    ],
+    "status": "review_required"
+  },
+  {
+    "id": "T14",
+    "question": "보성에서 녹차와 관련된 관광지를 추천해 줘",
+    "type": "keyword",
+    "confirmed_ids": [
+      "2717015",
+      "2604923"
+    ],
+    "status": "confirmed"
+  },
+  {
+    "id": "T15",
+    "question": "목포에서 바다를 볼 수 있는 관광지 추천",
+    "type": "semantic",
+    "confirmed_ids": [
+      "2606207",
+      "2656482"
+    ],
+    "status": "review_required"
+  },
+  {
+    "id": "T16",
+    "question": "제주도 관광지 5곳 추천해 줘",
+    "type": "out_of_scope",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T17",
+    "question": "가상관광지123을 찾아줘",
+    "type": "nonexistent",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T18",
+    "question": "여수에서 농장·교육체험 유형만 보여줘",
+    "type": "empty_filter",
+    "confirmed_ids": [],
+    "status": "confirmed"
+  },
+  {
+    "id": "T19",
+    "question": "오동도에서 가까운 관광지 3곳",
+    "type": "nearby",
+    "confirmed_ids": [
+      "129152",
+      "2752381"
+    ],
+    "status": "review_required"
+  },
+  {
+    "id": "T20",
+    "question": "담양에서 아이와 함께 가기 가장 안전한 관광지 5곳",
+    "type": "unsupported_attribute",
+    "confirmed_ids": [],
+    "status": "review_required"
+  }
+]

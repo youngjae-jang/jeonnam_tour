@@ -17,7 +17,7 @@ def test_load_normalizes_and_adds_optional_fields(tmp_path):
     assert row.title=='순천만'
     assert row.region=='순천시'
     assert row.category=='자연 관광'
-    assert row.subcategory=='자연생태'
+    assert row.subcategory=='자연유산·지질'
     assert row.latitude==34.9 and row.longitude==127.5
     assert row.firstimage==''
     assert row.record_id=='row-0'
