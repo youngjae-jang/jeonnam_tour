@@ -1,0 +1,5 @@
+# Optional: needed only for explicit FAISS embedding-index creation/search
+-r requirements.txt
+openai>=1.50,<3
+faiss-cpu>=1.8
+numpy>=1.26
