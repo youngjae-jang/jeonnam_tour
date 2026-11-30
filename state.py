@@ -45,6 +45,7 @@ def submit_filters():
     st.session_state.result_page = 1
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
+    st.session_state.map_last_handled_count = 0
 
 
 def reset_filters():
@@ -54,6 +55,7 @@ def reset_filters():
     st.session_state.result_page = 1
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
+    st.session_state.map_last_handled_count = 0
 
 
 def toggle_favorite(record_id):
@@ -72,6 +74,7 @@ def select_tour(record_id):
 def back_to_results():
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
+    st.session_state.map_last_handled_count = 0
 
 
 def save_view_mode():
