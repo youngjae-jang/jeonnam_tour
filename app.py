@@ -7,6 +7,8 @@ from filters import render_sidebar
 from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
 from components.map_view import render_map
+from services.hybrid_search import hybrid_search
+from services.semantic_index import build_index, load_index
 
 
 def main():
@@ -42,11 +44,35 @@ def main():
         regions=saved["regions"],
         categories=saved["categories"],
         subcategories=saved["subcategories"],
-        keyword=saved["keyword"],
+        keyword="",
         favorite_ids=st.session_state.favorites,
         favorites_only=saved["favorites_only"],
-        sort_option=saved["sort_option"],
+        sort_option="기본순",
     )
+    query = saved["keyword"].strip()
+    if query:
+        semantic = None
+        semantic_status = "BM25"
+        try:
+            semantic = load_index(service_df)
+            if semantic is not None:
+                semantic_status = "BM25 + FAISS + RRF"
+        except ImportError:
+            pass
+        try:
+            ranked = hybrid_search(filtered, query, semantic=semantic)
+        except Exception as exc:
+            st.error(f"검색 요청에 실패했습니다: {exc}")
+            st.stop()
+        filtered = ranked.rows
+        st.session_state.last_search_mode = ranked.mode
+        st.caption(f"검색 방식: {semantic_status} · 검색 후보 {len(filtered)}건")
+    else:
+        st.session_state.last_search_mode = "filter"
+
+    if saved["sort_option"] != "기본순":
+        filtered = apply_filters(filtered, sort_option=saved["sort_option"])
+
     render_metrics(filtered)
     with st.expander("🧪 원본 데이터 품질 점검"):
         from services.validation import quality_summary
@@ -54,6 +80,19 @@ def main():
             [{"점검 항목": key, "건수": value} for key, value in quality_summary(raw_df).items()],
             hide_index=True, use_container_width=True,
         )
+
+    with st.expander("🔧 FAISS 의미 검색 설정", expanded=False):
+        st.caption("FAISS는 선택 사항입니다. 기존 로컬 인덱스가 없다면 BM25만으로 검색합니다.")
+        st.caption("인덱스 생성 시 OpenAI 임베딩 API 비용이 발생합니다. 실행 버튼을 눌렀을 때만 생성합니다.")
+        if st.button("FAISS 인덱스 생성 또는 재생성", key="build_faiss_index"):
+            if not __import__("os").getenv("OPENAI_API_KEY"):
+                st.error("OPENAI_API_KEY 환경변수를 먼저 설정하세요.")
+            else:
+                try:
+                    count = build_index(service_df)
+                    st.success(f"FAISS 인덱스에 {count}건 저장했습니다. 다시 검색하세요.")
+                except (ImportError, ValueError, OSError, RuntimeError) as exc:
+                    st.error(f"FAISS 인덱스 생성 실패: {exc}")
 
     if filtered.empty:
         st.info("조건에 맞는 관광지가 없습니다. 필터를 초기화해 보세요.")
