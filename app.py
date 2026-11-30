@@ -1,7 +1,7 @@
 """전남 관광 대시보드 실행 진입점. 함수 호출 순서만 관리."""
 import streamlit as st
 from config import DATA_FILE, get_restaurant_api_key
-from data_service import load_data,apply_filters
+from data_service import load_data,apply_filters,service_tours
 from state import init_filter_state
 from filters import render_sidebar
 from views import render_header,render_metrics,render_charts_map,render_table,render_quality
@@ -21,15 +21,17 @@ def main():
         st.error(f'데이터를 불러오지 못했습니다: {exc}')
         st.stop()
 
-    regions=sorted(df.region.dropna().unique().tolist())
-    categories=sorted(df.category.dropna().unique().tolist())
-    subcategories=sorted(df.subcategory.dropna().unique().tolist())
+    # Keep the raw dataframe for quality checks; only approved records feed search and map.
+    service_df = service_tours(df)
+    regions=sorted(service_df.region.dropna().unique().tolist())
+    categories=sorted(service_df.category.dropna().unique().tolist())
+    subcategories=sorted(service_df.subcategory.dropna().unique().tolist())
 
     init_filter_state(regions,categories,subcategories)
 
     render_sidebar(regions,categories,subcategories)
 
-    filtered=apply_filters(df,regions=st.session_state.regions,categories=st.session_state.categories,subcategories=st.session_state.subcategories,keyword=st.session_state.keyword,favorite_ids=st.session_state.favorites,favorites_only=st.session_state.favorites_only,sort_option=st.session_state.sort_option)
+    filtered=apply_filters(service_df,regions=st.session_state.regions,categories=st.session_state.categories,subcategories=st.session_state.subcategories,keyword=st.session_state.keyword,favorite_ids=st.session_state.favorites,favorites_only=st.session_state.favorites_only,sort_option=st.session_state.sort_option)
     render_metrics(filtered)
     render_quality(df)
 
