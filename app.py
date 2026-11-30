@@ -3,7 +3,7 @@ import os
 import streamlit as st
 from config import DATA_FILE, get_restaurant_api_key
 from data_service import load_data, apply_filters, service_tours
-from state import init_filter_state, save_view_mode
+from state import init_filter_state, save_view_mode, save_main_menu, restore_main_menu
 from filters import render_sidebar
 from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
@@ -38,8 +38,9 @@ def main():
     init_filter_state(regions, categories, subcategories)
 
     if st.session_state.current_page != "detail":
+        restore_main_menu()
         with st.sidebar:
-            st.radio("메뉴", ["관광지 검색", "AI 여행 추천"], key="main_menu")
+            st.radio("메뉴", ["관광지 검색", "AI 여행 추천"], key="main_menu", on_change=save_main_menu)
     if st.session_state.current_page == "detail":
         try:
             secrets = st.secrets
