@@ -4,7 +4,9 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_FILE = BASE_DIR / 'data' / 'jeonnam.csv'
 DEFAULT_FILTERS = {'regions': [], 'categories': [], 'subcategories': [], 'keyword': '', 'sort_option': '기본순', 'show_n': 9, 'favorites_only': False}
 CATEGORY_NAMES = {'A01': '자연 관광', 'A02': '인문·문화 관광'}
-SUBCATEGORY_NAMES = {'A0101':'자연경관', 'A0102':'자연생태', 'A0201':'역사관광', 'A0202':'휴양관광', 'A0203':'체험관광', 'A0204':'산업관광', 'A0205':'건축·조형', 'A0206':'문화시설', 'A0207':'축제·공연', 'A0208':'레포츠'}
+SUBCATEGORY_NAMES = {'A0101':'자연·경관', 'A0102':'자연유산·지질', 'A0201':'역사·문화', 'A0202':'관광시설·휴양', 'A0203':'체험·마을', 'A0204':'농장·교육체험', 'A0205':'전망·랜드마크', 'A0206':'문화시설', 'A0207':'축제·공연', 'A0208':'레포츠'}
+# Original CSV rows are never deleted. Only exclude these content IDs from tourist-facing services.
+EXCLUDED_TOUR_IDS = frozenset({'2754979', '126323', '588738', '3454383'})
 SORT_OPTIONS = ['기본순', '관광지명 오름차순', '관광지명 내림차순', '지역명순', '등록일 최신순']
 RESTAURANT_RADIUS_DEFAULT = 1000
 RESTAURANT_RADIUS_MAX = 20000
