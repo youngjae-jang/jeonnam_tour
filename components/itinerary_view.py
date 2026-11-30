@@ -10,7 +10,7 @@ from services.itinerary_ai import reorder_with_ai
 from state import select_tour
 
 
-def render_itinerary_page(approved):
+def render_itinerary_page(approved, semantic=None):
     st.header("✨ AI 여행 일정 추천")
     st.caption("CSV에 등록된 관광지만 추천합니다. 교통시간·영업시간은 포함하지 않습니다.")
     regions = sorted(region for region in approved["region"].dropna().unique() if region != "지역 미상")
@@ -29,7 +29,7 @@ def render_itinerary_page(approved):
         # Querying with BM25 does not require an API key. Semantic retrieval can
         # be integrated in a later audited step once embeddings are available.
         try:
-            plan = generate_itinerary(approved, region, days, theme, query=query)
+            plan = generate_itinerary(approved, region, days, theme, query=query, semantic=semantic)
             validate_itinerary(plan, approved)
             st.session_state.trip_plan = plan
         except (ValueError, ImportError, KeyError) as exc:
