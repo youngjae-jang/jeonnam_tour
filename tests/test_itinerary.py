@@ -110,3 +110,22 @@ def test_ai_cannot_invent_or_duplicate_content_ids(monkeypatch):
     fake_openai([[original[0], original[0], original[2]]])
     with pytest.raises(ValueError):
         reorder_with_ai(plan, approved)
+
+
+def test_ai_rejects_changed_day_lengths(monkeypatch):
+    approved = data()
+    plan = generate_itinerary(approved, "여수시", 2, "전체")
+    fake = types.SimpleNamespace(
+        chat=types.SimpleNamespace(
+            completions=types.SimpleNamespace(
+                create=lambda **kwargs: types.SimpleNamespace(
+                    choices=[types.SimpleNamespace(message=types.SimpleNamespace(
+                        content=json.dumps({"days": [selected_ids(plan)]})
+                    ))]
+                )
+            )
+        )
+    )
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=lambda: fake))
+    with pytest.raises(ValueError, match="일정 구조"):
+        reorder_with_ai(plan, approved)
