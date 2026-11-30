@@ -9,7 +9,13 @@ from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
 from components.map_view import render_map
 from services.hybrid_search import hybrid_search
-from services.semantic_index import build_index, load_index
+from services.semantic_index import build_index, load_index, signature, DEFAULT_INDEX_DIR
+
+
+@st.cache_resource(show_spinner=False, max_entries=3)
+def _cached_faiss_load(data_signature, index_mtime_ns, _service_df):
+    """Cache loaded FAISS index. Signature and file mtime invalidate stale indexes."""
+    return load_index(_service_df)
 
 
 def main():
@@ -55,7 +61,12 @@ def main():
         semantic = None
         semantic_status = "BM25"
         try:
-            semantic = load_index(service_df) if os.getenv("OPENAI_API_KEY") else None
+            index_file = DEFAULT_INDEX_DIR / "tours.faiss"
+            file_mtime = index_file.stat().st_mtime_ns if index_file.is_file() else 0
+            semantic = (
+                _cached_faiss_load(signature(service_df), file_mtime, service_df)
+                if os.getenv("OPENAI_API_KEY") and file_mtime else None
+            )
             if semantic is not None:
                 semantic_status = "BM25 + FAISS + RRF"
         except ImportError:
