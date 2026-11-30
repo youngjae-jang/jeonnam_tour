@@ -48,9 +48,9 @@ def test_itinerary_menu_back_from_detail_preserves_plan():
     app.sidebar.radio(key="main_menu").set_value("AI 여행 추천").run()
     assert not app.exception
     assert app.session_state["active_menu"] == "AI 여행 추천"
-    app.selectbox(key="trip_region").set_value("여수시").run()
-    app.selectbox(key="trip_days").set_value(2).run()
-    app.selectbox(key="trip_theme").set_value("자연·힐링").run()
+    app.selectbox(key="trip_region").set_value("여수시")
+    app.selectbox(key="trip_days").set_value(2)
+    app.selectbox(key="trip_theme").set_value("자연·힐링")
     app.button(key="FormSubmitter:trip_planner_form-일정 생성").click().run()
     assert not app.exception
     plan = app.session_state["trip_plan"]
@@ -72,4 +72,4 @@ def test_search_no_results_has_empty_state_instead_of_exception():
     app.session_state["keyword"] = "가상관광지123"
     app.button(key="apply_search").click().run()
     assert not app.exception
-    assert any("조건에 맞는 관광지가 없습니다" in item.message for item in app.info)
+    assert any("조건에 맞는 관광지가 없습니다" in item.value for item in app.info)
