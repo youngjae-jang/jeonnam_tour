@@ -37,6 +37,8 @@ def init_filter_state(regions, categories, subcategories):
         st.session_state.view_mode = st.session_state.get("saved_view_mode", "카드")
     if "applied_filters" not in st.session_state:
         st.session_state.applied_filters = _snapshot()
+    if "map_epoch" not in st.session_state:
+        st.session_state.map_epoch = 0
 
 
 def submit_filters():
@@ -46,6 +48,7 @@ def submit_filters():
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
     st.session_state.map_last_handled_count = 0
+    st.session_state.map_epoch = st.session_state.get("map_epoch", 0) + 1
 
 
 def reset_filters():
@@ -56,6 +59,7 @@ def reset_filters():
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
     st.session_state.map_last_handled_count = 0
+    st.session_state.map_epoch = st.session_state.get("map_epoch", 0) + 1
 
 
 def toggle_favorite(record_id):
@@ -75,7 +79,10 @@ def back_to_results():
     st.session_state.selected_tour = ""
     st.session_state.current_page = "search"
     st.session_state.map_last_handled_count = 0
+    st.session_state.map_epoch = st.session_state.get("map_epoch", 0) + 1
 
 
 def save_view_mode():
     st.session_state.saved_view_mode = st.session_state.view_mode
+    st.session_state.map_last_handled_count = 0
+    st.session_state.map_epoch = st.session_state.get("map_epoch", 0) + 1
