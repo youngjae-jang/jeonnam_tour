@@ -37,3 +37,10 @@ def test_invalid_map_event_does_not_change_selection(fresh_session):
     assert handle_map_selection(None, points) is None
     assert handle_map_selection({"last_object_clicked_count": 1, "last_object_clicked_tooltip": "다른 장소 ID:126323"}, points) is None
     assert fresh_session["selected_tour"] == ""
+
+
+def test_marker_without_click_counter_is_ignored(fresh_session):
+    init_filter_state([], [], [])
+    points = pd.DataFrame({"contentid": ["127480"]})
+    assert handle_map_selection({"last_object_clicked_tooltip": "가거도 ID:127480"}, points) is None
+    assert fresh_session["selected_tour"] == ""
