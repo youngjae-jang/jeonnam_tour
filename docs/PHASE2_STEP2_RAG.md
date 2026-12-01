@@ -9,3 +9,5 @@
 - `requirements-v2.txt`는 테스트 및 로컬 개발 선택 패키지입니다. 공개 배포 `requirements.txt`에는 추가하지 않습니다.
 - 검증: 실 API 호출 없이 grounding, region, no-result, optional LLM mock.
 - 다음 단계에서 LangGraph 플로우 및 UI와 연동합니다.
+
+검증: 단계별 PR은 공개 main 병합 전 필수 GitHub Actions 검사를 통과해야 합니다.
