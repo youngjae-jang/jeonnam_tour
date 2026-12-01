@@ -25,4 +25,4 @@ targetRules = ["generic-api-key"]
 condition = "AND"
 regexTarget = "line"
 paths = ['''(^|/)components/v2_hub\.py$''']
-regexes = ['''key="v2_festival_(region|keyword)"''']
+regexes = ['''key="v2_festival_(region|end)"''']
