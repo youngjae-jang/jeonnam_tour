@@ -71,17 +71,4 @@ jobs:
         run: python scripts/verify_secret_scanner.py "$RUNNER_TEMP/gitleaks"
       - name: Scan reachable Git history
         run: |
-          set +e
-          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --log-opts="--all" --redact=100 --no-banner --no-color --report-format json --report-path "$RUNNER_TEMP/secret-findings.json"
-          status=$?
-          set -e
-          python - "$RUNNER_TEMP/secret-findings.json" <<'PY'
-          import json
-          import pathlib
-          import sys
-          path = pathlib.Path(sys.argv[1])
-          findings = json.loads(path.read_text()) if path.exists() else []
-          for item in (findings or []):
-              print("Secret scan finding metadata:", "RuleID=", item.get("RuleID"), "File=", item.get("File"), "Line=", item.get("StartLine"), "Commit=", item.get("Commit"))
-          PY
-          exit "$status"
+          "$RUNNER_TEMP/gitleaks" git . --config .gitleaks.toml --log-opts="--all" --redact=100 --no-banner --no-color
