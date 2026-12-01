@@ -8,6 +8,7 @@ from typing import Any, TypedDict
 
 from services.tour_catalog import TourCatalog
 from services.tourism_rag import answer_tourism_question
+from services.itinerary import THEMES, STOPS_PER_DAY
 
 
 class TourAgentState(TypedDict, total=False):
@@ -16,6 +17,8 @@ class TourAgentState(TypedDict, total=False):
     region: str
     days: int
     theme: str
+    interest_keyword: str
+    candidate_ids: list[str]
     use_llm: bool
     answer: str
     sources: list[dict[str, str]]
@@ -30,13 +33,19 @@ def normalize_request(state: TourAgentState) -> dict[str, Any]:
     question = str(state.get("question", "")).strip()
     days = state.get("days", 1)
     theme = state.get("theme", "전체")
+    interest_keyword = str(state.get("interest_keyword", "")).strip()
     if not region or not question:
         return {"error": "지역과 질문을 입력하세요.", "valid": False}
     if isinstance(days, bool) or not isinstance(days, int) or not 1 <= days <= 3:
         return {"error": "여행 기간은 1~3일이어야 합니다.", "valid": False}
-    if theme not in ("자연·힐링", "역사·문화", "가족·체험", "전망·사진", "전체"):
+    if theme not in THEMES:
         return {"error": "지원하지 않는 여행 테마입니다.", "valid": False}
-    return {"region": region, "question": question, "days": days, "theme": theme, "error": ""}
+    if len(interest_keyword) > 100:
+        return {"error": "관심 키워드는 100자 이하로 입력하세요.", "valid": False}
+    if region not in set(state["catalog"].dataframe()["region"]):
+        return {"error": "등록되지 않은 여행 지역입니다.", "valid": False}
+    return {"region": region, "question": question, "days": days, "theme": theme,
+            "interest_keyword": interest_keyword, "error": ""}
 
 
 def retrieve_node(state: TourAgentState) -> dict[str, Any]:
@@ -52,28 +61,37 @@ def retrieve_node(state: TourAgentState) -> dict[str, Any]:
 
 
 def plan_node(state: TourAgentState) -> dict[str, Any]:
-    # A contextual question is distinct from explicit itinerary constraints.
-    # Without a validated parser, keep theme+region hard constraints and avoid
-    # using arbitrary prose as an exact BM25 query (which could yield no matches).
+    # Optional interest keyword is explicit. Never silently interpret arbitrary
+    # natural-language requests as strict BM25 queries.
     plan = state["catalog"].itinerary(
-        region=state["region"], days=state["days"], theme=state["theme"]
+        region=state["region"], days=state["days"], theme=state["theme"],
+        query=state.get("interest_keyword", ""),
     )
-    return {"itinerary": [list(day) for day in plan.days], "warning": plan.warning}
+    return {"itinerary": [list(day) for day in plan.days], "warning": plan.warning,
+            "candidate_ids": plan.candidates["contentid"].astype(str).tolist()}
 
 
 def validate_node(state: TourAgentState) -> dict[str, Any]:
+    """Reject non-source, duplicated, wrong-region/theme and wrong-candidate IDs."""
     catalog = state["catalog"]
     allowed = catalog.dataframe().set_index("contentid", drop=False)
+    candidates = set(state.get("candidate_ids", []))
     seen: set[str] = set()
-    for day in state.get("itinerary", []):
-        for cid in day:
-            if cid in seen or cid not in allowed.index:
-                return {"valid": False, "error": "승인되지 않았거나 중복된 관광지입니다."}
-            if str(allowed.loc[cid, "region"]) != state["region"]:
-                return {"valid": False, "error": "지역 조건과 다른 관광지입니다."}
-            seen.add(cid)
-    if len(state.get("itinerary", [])) != state["days"]:
+    days = state.get("itinerary", [])
+    if len(days) != state["days"]:
         return {"valid": False, "error": "여행 일수 검증에 실패했습니다."}
+    for day in days:
+        if not isinstance(day, list) or len(day) > STOPS_PER_DAY:
+            return {"valid": False, "error": "하루 방문지 개수 검증에 실패했습니다."}
+        for cid in day:
+            if not isinstance(cid, str) or cid in seen or cid not in allowed.index or cid not in candidates:
+                return {"valid": False, "error": "승인되지 않았거나 중복된 관광지입니다."}
+            row = allowed.loc[cid]
+            if str(row["region"]) != state["region"]:
+                return {"valid": False, "error": "지역 조건과 다른 관광지입니다."}
+            if THEMES[state["theme"]] and str(row["cat2"]) not in THEMES[state["theme"]]:
+                return {"valid": False, "error": "여행 테마와 다른 관광지입니다."}
+            seen.add(cid)
     return {"valid": True, "error": ""}
 
 
@@ -114,11 +132,13 @@ def build_graph():
 
 
 def run_agent(catalog: TourCatalog, *, region: str, question: str,
-              days: int = 1, theme: str = "전체", use_llm: bool = False):
+              days: int = 1, theme: str = "전체", use_llm: bool = False,
+              interest_keyword: str = ""):
     """Run in-memory graph once; bounded execution protects public traffic."""
     graph = build_graph()
     return graph.invoke(
         {"catalog": catalog, "region": region, "question": question, "days": days,
-         "theme": theme, "use_llm": use_llm},
+         "theme": theme, "interest_keyword": interest_keyword,
+         "use_llm": use_llm},
         config={"recursion_limit": 12},
     )

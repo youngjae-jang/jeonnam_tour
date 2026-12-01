@@ -10,6 +10,13 @@ import streamlit as st
 from services.tour_catalog import TourCatalog
 from services.tourism_rag import answer_tourism_question
 from services.tour_live_data import tourism_metrics, weather_for_record
+from config import BASE_DIR
+
+
+@st.cache_resource(show_spinner="로컬 CLIP 모델을 로딩하는 중입니다…")
+def _cached_clip_encoder():
+    from services.image_ai import make_clip_encoder
+    return make_clip_encoder()
 
 
 def _regional_options(catalog):
@@ -48,12 +55,15 @@ def _render_graph(catalog, regions):
                          ["전체", "자연·힐링", "역사·문화", "가족·체험", "전망·사진"],
                          key="v2_agent_theme")
     question = st.text_input("요청 내용", "추천할 관광지를 알려줘", key="v2_agent_question")
+    interest = st.text_input("관심 키워드 (선택, 예: 해수욕장·매화마을)",
+                             value="", key="v2_agent_interest")
     st.caption("지역·기간·테마는 선택값이 우선하며, AI가 임의 관광지를 추가하지 않습니다.")
     if st.button("LangGraph 일정 생성", key="v2_agent_run"):
         try:
             from agents.tour_graph import run_agent
             result = run_agent(catalog, region=region, days=days, theme=theme,
-                               question=question, use_llm=False)
+                               question=question, use_llm=False,
+                               interest_keyword=interest)
             if result.get("error"):
                 st.error(result["error"])
                 return
@@ -73,7 +83,7 @@ def _render_graph(catalog, regions):
             st.error(f"여행 에이전트 오류: {exc}")
 
 
-def _render_image():
+def _render_image(catalog):
     st.subheader("관광 사진 · 음식 이미지 분석")
     st.caption("업로드한 사진은 분석 버튼을 누를 때만 OpenAI Vision API로 전송됩니다.")
     uploaded = st.file_uploader("사진 선택 (JPEG/PNG/WebP, 최대 10MB)",
@@ -105,7 +115,51 @@ def _render_image():
         finally:
             if path is not None:
                 path.unlink(missing_ok=True)
-    st.info("CLIP 유사 사진 검색은 별도 승인 사진 자료와 로컬 인덱스가 있어야 사용 가능합니다.")
+    st.divider()
+    st.markdown("**CLIP 유사 관광 사진 검색 (로컬 모델)**")
+    index_path = BASE_DIR / ".local_image_index" / "tours.json"
+    if index_path.is_file():
+        st.caption("로컬 관광 사진 인덱스가 준비되었습니다. 검색 버튼을 누를 때만 모델을 실행합니다.")
+    else:
+        st.info("CLIP 인덱스가 없습니다. docs/V2_IMAGE_EVALUATION.md에 따라 실제 관광 사진으로 먼저 생성하세요.")
+    query_image = st.file_uploader(
+        "유사 관광지 검색용 사진", type=["jpg", "jpeg", "png", "webp"], key="v2_clip_query"
+    )
+    if st.button("CLIP 사진 유사 검색", key="v2_clip_search"):
+        if query_image is None:
+            st.warning("검색할 사진을 선택하세요.")
+        elif not index_path.is_file():
+            st.warning("로컬 CLIP 이미지 인덱스를 먼저 생성해야 합니다.")
+        elif query_image.size > 10 * 1024 * 1024:
+            st.error("사진은 10MB 이하여야 합니다.")
+        else:
+            from services.image_ai import ClipTourIndex
+            path = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    suffix=Path(query_image.name).suffix.lower(), delete=False
+                ) as f:
+                    path = Path(f.name)
+                    f.write(query_image.getvalue())
+                valid_ids = set(catalog.dataframe()["contentid"].astype(str))
+                index = ClipTourIndex.load(index_path, valid_ids)
+                if not index.vectors:
+                    st.warning("유효한 관광 이미지가 없습니다.")
+                else:
+                    encoder = _cached_clip_encoder()
+                    matches = index.search_vector(encoder(path), limit=5)
+                    st.dataframe(
+                        [{"관광지": catalog.get(m.contentid).title, "ID": m.contentid,
+                          "유사도": round(m.score, 4)} for m in matches
+                         if catalog.get(m.contentid)],
+                        hide_index=True, use_container_width=True,
+                    )
+                    st.caption("유사도는 CLIP 벡터 비교 점수이며 실제 장소를 확정하는 값이 아닙니다.")
+            except (ImportError, ValueError, OSError, RuntimeError) as exc:
+                st.error(f"로컬 CLIP 검색 실패: {exc}")
+            finally:
+                if path is not None:
+                    path.unlink(missing_ok=True)
 
 
 def _render_dashboard(catalog):
@@ -150,6 +204,6 @@ def render_v2_hub(approved_df):
     with tabs[1]:
         _render_graph(catalog, regions)
     with tabs[2]:
-        _render_image()
+        _render_image(catalog)
     with tabs[3]:
         _render_dashboard(catalog)
