@@ -1,4 +1,5 @@
 """Offline CLIP evaluation regression tests; no model downloads or HTTP."""
+import base64
 import csv
 import json
 
@@ -12,7 +13,7 @@ from scripts.evaluate_clip_search import run_evaluation
 
 # The repository already tests that the raw image is a genuine 1px PNG. We
 # reuse that fixture to test manifest validation instead of requiring Pillow.
-from tests.test_v2_quality import PNG
+PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Q/8AAAAASUVORK5CYII=")
 
 
 def _photo(path):
