@@ -4,12 +4,14 @@ from __future__ import annotations
 import os
 from pathlib import Path
 import tempfile
+from datetime import timedelta
 
 import streamlit as st
 
 from services.tour_catalog import TourCatalog
 from services.tourism_rag import answer_tourism_question
 from services.tour_live_data import tourism_metrics, weather_for_record
+from services.festival_service import load_festivals, search_festivals, festival_status, local_today
 from config import BASE_DIR
 
 
@@ -192,18 +194,69 @@ def _render_dashboard(catalog):
             st.warning(f"기상 정보 조회 실패. 기존 관광 서비스는 계속 사용할 수 있습니다: {exc}")
 
 
+@st.cache_data(show_spinner=False)
+def _load_festival_snapshot(path: str, modified_ns: int):
+    return load_festivals(path)
+
+
+def _render_festivals():
+    st.subheader("축제·행사 일정 검색")
+    st.caption("첨부 CSV에서 전남 48건·광주 15건을 추출한 2026년 자료입니다. 개최 확정 정보가 아닙니다.")
+    snapshot = BASE_DIR / "data" / "festivals_region_2026.csv"
+    if not snapshot.exists():
+        st.warning("축제 일정 파일이 없습니다.")
+        return
+    try:
+        items = _load_festival_snapshot(str(snapshot), snapshot.stat().st_mtime_ns)
+    except (OSError, ValueError) as exc:
+        st.error(f"축제 데이터 오류: {exc}")
+        return
+    today = local_today()
+    area = st.selectbox("행사 지역 범위", ["전남", "광주", "전체"], key="v2_festival_area")
+    regions = sorted({item.region for item in items if area == "전체" or item.area == area})
+    region = st.selectbox("시·군·구", ["전체"] + regions, key="v2_festival_region")
+    left, right = st.columns(2)
+    with left:
+        start = st.date_input("검색 시작일", today, key="v2_festival_start")
+    with right:
+        end = st.date_input("검색 종료일", today + timedelta(days=30), key="v2_festival_end")
+    keyword = st.text_input("축제명 또는 주소 검색", key="v2_festival_keyword")
+    if st.button("축제 검색", key="v2_festival_search"):
+        try:
+            results = search_festivals(
+                items, start=start, end=end, area=area,
+                region="" if region == "전체" else region, keyword=keyword,
+            )
+        except ValueError as exc:
+            st.error(str(exc))
+            return
+        st.metric("선택 기간에 해당하는 행사", len(results))
+        if not results:
+            st.info("선택 지역·기간에 해당하는 등록 행사가 없습니다. 2027년 이후 일정은 이 2026년 자료로 확인할 수 없습니다.")
+        else:
+            st.dataframe([
+                {"축제명": x.title, "지역": x.region, "시작일": x.start.isoformat(),
+                 "종료일": x.end.isoformat(), "자료 상태": festival_status(x, today),
+                 "축제 ID": x.contentid, "주소": x.address}
+                for x in results
+            ], hide_index=True, use_container_width=True)
+        st.caption("취소·일정 변경·운영시간은 주최기관 공지를 확인하세요.")
+
+
 def render_v2_hub(approved_df):
     """Only call from dedicated menu; legacy UI stays untouched."""
     catalog = TourCatalog(approved_df)
     st.title("전남 스마트 관광 AI 통합 서비스 · V2")
     st.caption("2차 프로젝트 시험 서비스: 기능별 검증을 거쳐 공개 전환합니다.")
     regions = _regional_options(catalog)
-    tabs = st.tabs(["AI 관광 상담", "AI 여행 에이전트", "이미지 AI", "관광 분석·날씨"])
+    tabs = st.tabs(["AI 관광 상담", "AI 여행 에이전트", "축제·행사", "이미지 AI", "관광 분석·날씨"])
     with tabs[0]:
         _render_chat(catalog, regions)
     with tabs[1]:
         _render_graph(catalog, regions)
     with tabs[2]:
-        _render_image(catalog)
+        _render_festivals()
     with tabs[3]:
+        _render_image(catalog)
+    with tabs[4]:
         _render_dashboard(catalog)
