@@ -69,3 +69,7 @@ python -m streamlit run app.py
 - 별도 실환경 검증: 다운로드한 실제 CLIP 모델 임베딩, 사용자가 제공한 실제 관광 사진의 검색 정밀도, 브라우저 업로드, 저사양 PC 메모리, 유료 Vision API.
 
 완료되지 않은 실환경 검증 결과를 성공으로 보고하지 않습니다.
+
+## CI
+
+누적 개발 변경사항은 main 기준 GitHub Actions 검증 완료 후 Draft PR 상태로 유지합니다.
