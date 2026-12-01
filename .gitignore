@@ -30,3 +30,7 @@ Thumbs.db
 
 # Local FAISS index; generated with an explicit user action.
 .local_search_index/
+
+# Approved local photo files and generated CLIP vector index are never committed.
+.local_image_index/
+.local_tour_photos/
