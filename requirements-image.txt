@@ -1,0 +1,4 @@
+# Local image similarity (heavy model, NOT installed in public Streamlit)
+-r requirements-v2.txt
+Pillow>=10,<13
+sentence-transformers>=3,<7
