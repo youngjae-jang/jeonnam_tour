@@ -36,14 +36,12 @@ def test_agent_rejects_forged_candidates_wrong_theme_and_day_limit():
              "itinerary": [list(good.days[0])]}
     assert validate_node(state)["valid"]
     wrong_id = c.filter(regions=["여수시"]).loc[
-        lambda d: ~d["contentid"].isin(state["candidate_ids"])
+        lambda d: ~d["cat2"].isin(["A0101", "A0102"])
     ].iloc[0]["contentid"]
     state["itinerary"] = [[wrong_id]]
     assert not validate_node(state)["valid"]
     state["candidate_ids"] = [wrong_id]
-    assert not validate_node(state)["valid"] or str(
-        c.get(wrong_id).cat2
-    ) in ("A0101", "A0102")
+    assert not validate_node(state)["valid"]
     state["itinerary"] = [[good.days[0][0]] * 4]
     assert not validate_node(state)["valid"]
 
