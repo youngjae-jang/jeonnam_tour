@@ -1,0 +1,6 @@
+# Phase 2 optional AI orchestration dependencies (not installed by default Streamlit Cloud)
+-r requirements.txt
+langchain-core>=0.3,<2
+langchain-openai>=0.3,<2
+langgraph>=0.4,<2
+# For local FAISS and image embedding index, use requirements-semantic.txt separately.

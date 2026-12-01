@@ -16,3 +16,13 @@ description = "Literal Kakao Authorization credential"
 regex = '''(?i)KakaoAK\s+([a-f0-9]{32})\b'''
 secretGroup = 1
 keywords = ["kakaoak"]
+
+# The following two user-interface widget IDs are constant Streamlit form keys,
+# not API credentials. Restrict the exception by rule, file AND exact value.
+[[allowlists]]
+description = "Two non-secret Streamlit festival widget IDs (known CI false positives)"
+targetRules = ["generic-api-key"]
+condition = "AND"
+regexTarget = "line"
+paths = ['''(^|/)components/v2_hub\.py$''']
+regexes = ['''key="v2_festival_(region|end)"''']
