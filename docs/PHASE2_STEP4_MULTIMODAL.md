@@ -6,3 +6,5 @@
 - `ClipTourIndex`는 승인된 관광지 ID와 코사인 유사도를 사용하고 JSON 벡터 인덱스를 재활용합니다. 임의 관광지 신설 금지.
 - `requirements-image.txt`는 **선택적 로컬 설치**입니다. 서비스 전체에 무거운 Torch/CLIP 패키지를 기본 설치하지 않습니다.
 - 현재 자동 테스트는 fake Vision API 호출 및 fake CLIP 벡터 검증이며, 실사진 모델 성능 및 사용자 브라우저의 이미지 업로드 UI는 후속 실환경 확인이 필요합니다.
+
+검증 기록: 병합 전 GitHub Actions의 필수 검사 성공을 확인합니다.
