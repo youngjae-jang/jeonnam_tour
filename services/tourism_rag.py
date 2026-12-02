@@ -65,6 +65,14 @@ def answer_tourism_question(
     ])
     rendered = prompt.invoke({"question": question, "context": _source_context(records)})
     response = llm.invoke(rendered)
+    try:
+        usage = getattr(response, "usage_metadata", None) or {}
+        from services.usage_store import record_event
+        record_event("llm_call", model="gpt-4o-mini",
+                     input_tokens=int(usage.get("input_tokens", 0) or 0),
+                     output_tokens=int(usage.get("output_tokens", 0) or 0))
+    except (OSError, ValueError, TypeError):
+        pass
     answer = str(response.content).strip()
     if not answer:
         answer = plain
