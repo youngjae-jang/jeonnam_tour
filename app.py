@@ -40,7 +40,7 @@ def main():
     if st.session_state.current_page != "detail":
         restore_main_menu()
         with st.sidebar:
-            st.radio("메뉴", ["관광지 검색", "AI 여행 추천", "스마트 관광 AI V2"], key="main_menu", on_change=save_main_menu)
+            st.radio("메뉴", ["관광지 검색", "AI 여행 추천", "관광 통계 대시보드", "스마트 관광 AI V2"], key="main_menu", on_change=save_main_menu)
     if st.session_state.current_page == "detail":
         try:
             secrets = st.secrets
@@ -49,6 +49,10 @@ def main():
         render_detail(service_df, get_restaurant_api_key(secrets))
         return
 
+    if st.session_state.get("main_menu") == "관광 통계 대시보드":
+        from components.statistics_dashboard import render_tourism_statistics
+        render_tourism_statistics(service_df, raw_df)
+        return
     if st.session_state.get("main_menu") == "스마트 관광 AI V2":
         from components.v2_hub import render_v2_hub
         render_v2_hub(service_df)
