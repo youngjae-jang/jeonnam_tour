@@ -18,7 +18,7 @@ def test_first_load_shows_search_and_approved_count():
     app = new_app()
     assert not app.exception
     assert app.session_state["current_page"] == "search"
-    assert app.session_state["main_menu"] == "관광지 검색"
+    assert app.session_state["service_section"] == "관광지 탐색"
     assert len(app.button) > 0
     assert any("579" in str(metric.value) for metric in app.metric)
 
@@ -45,9 +45,9 @@ def test_search_detail_back_keeps_page_and_filters():
 
 def test_itinerary_menu_back_from_detail_preserves_plan():
     app = new_app()
-    app.sidebar.radio(key="main_menu").set_value("AI 여행 추천").run()
+    app.sidebar.radio(key="service_section").set_value("AI 여행 일정").run()
     assert not app.exception
-    assert app.session_state["active_menu"] == "AI 여행 추천"
+    assert app.session_state["active_section"] == "AI 여행 일정"
     app.selectbox(key="trip_region").set_value("여수시")
     app.selectbox(key="trip_days").set_value(2)
     app.selectbox(key="trip_theme").set_value("자연·힐링")
@@ -62,7 +62,7 @@ def test_itinerary_menu_back_from_detail_preserves_plan():
     assert app.session_state["current_page"] == "detail"
     app.button(key="back_to_search").click().run()
     assert not app.exception
-    assert app.session_state["main_menu"] == "AI 여행 추천"
+    assert app.session_state["service_section"] == "AI 여행 일정"
     assert app.session_state["active_menu"] == "AI 여행 추천"
     assert app.session_state["trip_plan"].days == plan.days
 
