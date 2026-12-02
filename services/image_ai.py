@@ -55,6 +55,14 @@ def analyze_image(path: str | Path, *, client=None, model: str = "gpt-4o-mini") 
         ]}],
         max_tokens=350,
     )
+    try:
+        from services.usage_store import record_event
+        usage = getattr(response, "usage", None)
+        record_event("llm_call", model=model,
+                     input_tokens=int(getattr(usage, "prompt_tokens", 0) or 0),
+                     output_tokens=int(getattr(usage, "completion_tokens", 0) or 0))
+    except (OSError, ValueError, TypeError):
+        pass
     return str(response.choices[0].message.content or "").strip()
 
 
