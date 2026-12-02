@@ -9,3 +9,6 @@ openai>=1.50,<3
 langchain-core>=0.3,<2
 langchain-openai>=0.3,<2
 langgraph>=0.4,<2
+
+# Excel reporting for tourism statistics
+openpyxl>=3.1,<4
