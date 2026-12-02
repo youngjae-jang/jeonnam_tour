@@ -295,7 +295,6 @@ def _render_admin():
             if hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
                 st.session_state["v2_admin_password_version"] = password_version
                 st.session_state["v2_admin_failures"] = 0
-                st.session_state.pop("v2_admin_password", None)
                 st.rerun()
             else:
                 st.session_state["v2_admin_failures"] = failures + 1
@@ -305,7 +304,6 @@ def _render_admin():
         return
     if st.button("관리자 로그아웃", key="v2_admin_logout"):
         st.session_state.pop("v2_admin_password_version", None)
-        st.session_state.pop("v2_admin_password", None)
         st.rerun()
     try:
         rows = usage_summary()
