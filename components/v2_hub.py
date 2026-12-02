@@ -13,6 +13,8 @@ from services.tourism_rag import answer_tourism_question
 from services.tour_live_data import tourism_metrics, weather_for_record
 from services.festival_service import load_festivals, search_festivals, festival_status, local_today
 from config import BASE_DIR
+from services.travel_request import parse_travel_request
+from services.usage_store import record_event, usage_summary, estimate_cost_usd
 
 
 @st.cache_resource(show_spinner="로컬 CLIP 모델을 로딩하는 중입니다…")
@@ -38,6 +40,7 @@ def _render_chat(catalog, regions):
                 use_llm=explain, limit=5,
             )
             st.write(result.answer)
+            record_event('rag_answer')
             st.caption(f"검색 방식: {result.retrieval_mode} · 확인된 출처: {len(result.sources)}건")
             if result.sources:
                 st.dataframe(
@@ -51,6 +54,14 @@ def _render_chat(catalog, regions):
 
 def _render_graph(catalog, regions):
     st.subheader("LangGraph 여행 에이전트")
+    pending = st.session_state.pop("v2_pending_parsed", None)
+    if pending:
+        if pending.get("region") in regions:
+            st.session_state["v2_agent_region"] = pending["region"]
+        if pending.get("days") in (1, 2, 3):
+            st.session_state["v2_agent_days"] = pending["days"]
+        if pending.get("theme") in ("전체", "자연·힐링", "역사·문화", "가족·체험", "전망·사진"):
+            st.session_state["v2_agent_theme"] = pending["theme"]
     region = st.selectbox("여행 지역", regions, key="v2_agent_region")
     days = st.selectbox("여행 기간 (일)", [1, 2, 3], index=1, key="v2_agent_days")
     theme = st.selectbox("여행 테마",
@@ -59,7 +70,17 @@ def _render_graph(catalog, regions):
     question = st.text_input("요청 내용", "추천할 관광지를 알려줘", key="v2_agent_question")
     interest = st.text_input("관심 키워드 (선택, 예: 해수욕장·매화마을)",
                              value="", key="v2_agent_interest")
-    st.caption("지역·기간·테마는 선택값이 우선하며, AI가 임의 관광지를 추가하지 않습니다.")
+    st.caption("지역·기간·테마는 직접 선택이 기본입니다. 자동 추출은 명시적으로 실행할 때만 적용됩니다.")
+    if st.button("요청 문장에서 조건 자동 추출", key="v2_parse_request"):
+        try:
+            parsed = parse_travel_request(question, regions)
+            st.session_state["v2_pending_parsed"] = {"region": parsed.region, "days": parsed.days, "theme": parsed.theme}
+            st.session_state["v2_parse_notice"] = "추출된 조건을 적용했습니다. " + " ".join(parsed.warnings)
+            st.rerun()
+        except ValueError as exc:
+            st.warning(str(exc))
+    if st.session_state.get("v2_parse_notice"):
+        st.info(st.session_state["v2_parse_notice"])
     if st.button("LangGraph 일정 생성", key="v2_agent_run"):
         try:
             from agents.tour_graph import run_agent
@@ -70,6 +91,7 @@ def _render_graph(catalog, regions):
                 st.error(result["error"])
                 return
             st.write(result.get("answer", ""))
+            record_event("trip_created")
             if result.get("warning"):
                 st.warning(result["warning"])
             for i, ids in enumerate(result.get("itinerary", []), 1):
@@ -112,6 +134,7 @@ def _render_image(catalog):
                 path = Path(f.name)
                 f.write(uploaded.getvalue())
             st.write(analyze_image(path))
+            record_event("image_analysis")
         except (ValueError, OSError, ImportError, RuntimeError) as exc:
             st.error(f"이미지 분석 실패: {exc}")
         finally:
@@ -243,13 +266,52 @@ def _render_festivals():
         st.caption("취소·일정 변경·운영시간은 주최기관 공지를 확인하세요.")
 
 
+def _render_admin():
+    st.subheader("관리자 사용량 모니터링")
+    configured = os.getenv("TOUR_ADMIN_PASSWORD", "")
+    if not configured:
+        st.warning("TOUR_ADMIN_PASSWORD가 설정되지 않았습니다.")
+        return
+    import hmac
+    if not st.session_state.get("v2_admin_authenticated", False):
+        with st.form("v2_admin_login_form"):
+            entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
+            submitted = st.form_submit_button("관리자 로그인")
+        if submitted:
+            if hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
+                st.session_state["v2_admin_authenticated"] = True
+                st.rerun()
+            else:
+                st.error("관리자 암호가 올바르지 않습니다.")
+        else:
+            st.info("암호 입력 후 Enter 또는 관리자 로그인 버튼을 누르세요.")
+        return
+    if st.button("관리자 로그아웃", key="v2_admin_logout"):
+        st.session_state["v2_admin_authenticated"] = False
+        st.rerun()
+    try:
+        rows = usage_summary()
+        st.dataframe(rows, hide_index=True, use_container_width=True)
+        st.metric("사용 이벤트", sum(r["calls"] for r in rows))
+        st.metric("확인된 입력 토큰", sum(r["input_tokens"] for r in rows))
+        st.metric("확인된 출력 토큰", sum(r["output_tokens"] for r in rows))
+        cost = estimate_cost_usd(rows)
+        if cost is None:
+            st.caption("비용 추정은 단가 환경변수를 설정한 경우에만 표시합니다.")
+        else:
+            st.metric("설정 단가 기준 추정 비용", f"USD {cost:.4f}")
+        st.caption("토큰 미계측 호출은 0으로 기록됩니다. 이벤트 횟수와 실제 API 호출 횟수는 다를 수 있습니다.")
+    except (OSError, ValueError) as exc:
+        st.error(f"DB 조회 실패: {exc}")
+
+
 def render_v2_hub(approved_df):
     """Only call from dedicated menu; legacy UI stays untouched."""
     catalog = TourCatalog(approved_df)
     st.title("전남 스마트 관광 AI 통합 서비스 · V2")
     st.caption("2차 프로젝트 시험 서비스: 기능별 검증을 거쳐 공개 전환합니다.")
     regions = _regional_options(catalog)
-    tabs = st.tabs(["AI 관광 상담", "AI 여행 에이전트", "축제·행사", "이미지 AI", "관광 분석·날씨"])
+    tabs = st.tabs(["AI 관광 상담", "AI 여행 에이전트", "축제·행사", "이미지 AI", "관광 분석·날씨", "관리자"])
     with tabs[0]:
         _render_chat(catalog, regions)
     with tabs[1]:
@@ -260,3 +322,6 @@ def render_v2_hub(approved_df):
         _render_image(catalog)
     with tabs[4]:
         _render_dashboard(catalog)
+
+    with tabs[5]:
+        _render_admin()
