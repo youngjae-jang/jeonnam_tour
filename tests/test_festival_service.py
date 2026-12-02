@@ -82,7 +82,7 @@ def test_v2_festival_ui_loads_without_network():
         str(Path(__file__).resolve().parents[1] / "app.py"), default_timeout=25
     ).run()
     assert not app.exception
-    app.sidebar.radio(key="main_menu").set_value("스마트 관광 AI V2").run()
+    app.sidebar.radio(key="service_section").set_value("축제·행사").run()
     assert not app.exception
     assert app.selectbox(key="v2_festival_area")
     assert app.date_input(key="v2_festival_start")
