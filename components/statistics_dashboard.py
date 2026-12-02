@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from io import BytesIO
-from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -123,6 +122,15 @@ def render_tourism_statistics(approved_df: pd.DataFrame, raw_df: pd.DataFrame | 
     else: _csv_button("관광지 필터 결과 CSV", selected, "tourism_filtered.csv", "stats_csv_tours")
     _csv_button("지역별 통계 CSV", reg, "tourism_regions.csv", "stats_csv_regions")
     _csv_button("축제 월별 통계 CSV", festival_monthly, "festivals_monthly.csv", "stats_csv_festivals")
+    # A changed filter must invalidate an earlier Excel export.
+    filter_signature = (
+        tuple(sorted(selected_regions)), tuple(sorted(selected_categories)),
+        st.session_state.get("stats_festival_area", "전체"),
+        st.session_state.get("stats_festival_region", "전체"),
+    )
+    if st.session_state.get("stats_export_filter_signature") != filter_signature:
+        st.session_state.pop("stats_export_bytes", None)
+        st.session_state["stats_export_filter_signature"] = filter_signature
     if st.button("Excel 통합 보고서 생성", key="stats_make_xlsx"):
         try:
             sheets = {"관광지": selected, "지역": reg, "관광유형": cats,
