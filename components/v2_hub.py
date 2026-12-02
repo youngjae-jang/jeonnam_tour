@@ -54,6 +54,14 @@ def _render_chat(catalog, regions):
 
 def _render_graph(catalog, regions):
     st.subheader("LangGraph 여행 에이전트")
+    pending = st.session_state.pop("v2_pending_parsed", None)
+    if pending:
+        if pending.get("region") in regions:
+            st.session_state["v2_agent_region"] = pending["region"]
+        if pending.get("days") in (1, 2, 3):
+            st.session_state["v2_agent_days"] = pending["days"]
+        if pending.get("theme") in ("전체", "자연·힐링", "역사·문화", "가족·체험", "전망·사진"):
+            st.session_state["v2_agent_theme"] = pending["theme"]
     region = st.selectbox("여행 지역", regions, key="v2_agent_region")
     days = st.selectbox("여행 기간 (일)", [1, 2, 3], index=1, key="v2_agent_days")
     theme = st.selectbox("여행 테마",
@@ -66,12 +74,7 @@ def _render_graph(catalog, regions):
     if st.button("요청 문장에서 조건 자동 추출", key="v2_parse_request"):
         try:
             parsed = parse_travel_request(question, regions)
-            if parsed.region:
-                st.session_state["v2_agent_region"] = parsed.region
-            if parsed.days:
-                st.session_state["v2_agent_days"] = parsed.days
-            if parsed.theme:
-                st.session_state["v2_agent_theme"] = parsed.theme
+            st.session_state["v2_pending_parsed"] = {"region": parsed.region, "days": parsed.days, "theme": parsed.theme}
             st.session_state["v2_parse_notice"] = "추출된 조건을 적용했습니다. " + " ".join(parsed.warnings)
             st.rerun()
         except ValueError as exc:
