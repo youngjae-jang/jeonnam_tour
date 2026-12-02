@@ -268,42 +268,38 @@ def _render_festivals():
 
 def _render_admin():
     st.subheader("관리자 사용량 모니터링")
-    configured = os.getenv("TOUR_ADMIN_PASSWORD", "")
+    from services.admin_auth import (admin_password, is_authenticated,
+                                     remaining_lock_seconds, attempt_login, logout)
+    try:
+        secrets = st.secrets
+    except (OSError, FileNotFoundError):
+        secrets = None
+    configured = admin_password(secrets)
     if not configured:
-        st.warning("TOUR_ADMIN_PASSWORD가 설정되지 않았습니다.")
+        st.warning("관리자 암호가 설정되지 않았습니다. TOUR_ADMIN_PASSWORD 환경변수 또는 Streamlit secrets를 확인하세요.")
         return
-    import hmac
-    import hashlib
-    # Session authentication is invalidated automatically when the configured
-    # server-side password changes. No plaintext password is stored in state.
-    password_version = hashlib.sha256(configured.encode("utf-8")).hexdigest()
-    authenticated = hmac.compare_digest(
-        str(st.session_state.get("v2_admin_password_version", "")),
-        password_version,
-    )
-    if not authenticated:
-        if st.session_state.get("v2_admin_password_version"):
-            st.session_state.pop("v2_admin_password_version", None)
-        failures = int(st.session_state.get("v2_admin_failures", 0))
-        if failures >= 5:
-            st.error("로그인 실패 횟수가 많습니다. 관리자 화면을 다시 이용하려면 새 브라우저 세션으로 접속하세요.")
+    if not is_authenticated(st.session_state, configured):
+        st.session_state.pop("v2_admin_password_version", None)
+        remaining = remaining_lock_seconds(st.session_state)
+        if remaining:
+            st.warning(f"로그인 시도가 잠시 제한되었습니다. 약 {remaining}초 후 다시 시도하세요.")
             return
         with st.form("v2_admin_login_form"):
             entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
             submitted = st.form_submit_button("관리자 로그인")
         if submitted:
-            if hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
-                st.session_state["v2_admin_password_version"] = password_version
-                st.session_state["v2_admin_failures"] = 0
+            ok, reason = attempt_login(st.session_state, entered, configured)
+            if ok:
                 st.rerun()
+            elif reason == "locked":
+                st.warning("로그인 실패가 반복되어 60초간 시도가 제한됩니다.")
             else:
-                st.session_state["v2_admin_failures"] = failures + 1
                 st.error("관리자 암호가 올바르지 않습니다.")
         else:
             st.info("암호 입력 후 Enter 또는 관리자 로그인 버튼을 누르세요.")
         return
     if st.button("관리자 로그아웃", key="v2_admin_logout"):
-        st.session_state.pop("v2_admin_password_version", None)
+        logout(st.session_state)
         st.rerun()
     try:
         rows = usage_summary()
