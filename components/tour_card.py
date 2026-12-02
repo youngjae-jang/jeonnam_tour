@@ -88,6 +88,28 @@ def render_detail(df, restaurant_api_key=""):
         st.write(description)
     else:
         st.caption("원본 데이터에 상세 소개가 없어 기본 정보만 표시합니다.")
+        st.markdown("**AI 웹 검색으로 상세정보 보완**")
+        st.caption("등록 데이터는 변경하지 않습니다. 버튼을 눌렀을 때만 웹 검색을 수행하며 API 이용료가 발생할 수 있습니다.")
+        if st.button("AI로 관광지 정보 검색", key=f"detail_ai_search_{chosen}"):
+            if not __import__("os").getenv("OPENAI_API_KEY"):
+                st.warning("OPENAI_API_KEY 환경변수를 먼저 설정하세요.")
+            else:
+                try:
+                    from services.detail_web_search import search_missing_description
+                    result = search_missing_description(str(tour["title"]), str(tour["region"]), str(tour["addr1"]))
+                    st.session_state[f"detail_ai_result_{chosen}"] = result
+                except Exception as exc:
+                    st.error(f"AI 검색을 완료하지 못했습니다. 네트워크·API 설정을 확인하세요: {type(exc).__name__}")
+        supplement = st.session_state.get(f"detail_ai_result_{chosen}")
+        if supplement is not None:
+            if supplement.sources:
+                st.info("AI 웹 검색으로 보완한 정보입니다. 원본 관광지 데이터와 다를 수 있습니다.")
+                st.write(supplement.summary)
+                st.markdown("**확인에 사용한 웹 출처**")
+                for label, url in supplement.sources:
+                    st.markdown(f"- [{label}]({url})")
+            else:
+                st.info(supplement.summary)
     st.subheader("🗺️ 관광지 위치")
     render_map(match)
     render_restaurants(tour, restaurant_api_key)
