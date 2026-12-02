@@ -35,16 +35,16 @@ def test_langgraph_invalid_request_ends_without_api():
 def test_integrated_menu_renders_without_external_credentials():
     app = AppTest.from_file(str(APP_FILE), default_timeout=25).run()
     assert not app.exception
-    app.sidebar.radio(key="main_menu").set_value("스마트 관광 AI V2").run()
+    app.sidebar.radio(key="service_section").set_value("관광 통계").run()
     assert not app.exception
-    assert any("스마트 관광 AI 통합 서비스" in title.value for title in app.title)
+    assert any("관광 통계 대시보드" in title.value for title in app.header)
     assert app.metric
     assert any("579" in str(metric.value) for metric in app.metric)
 
 
 def test_v2_rag_search_uses_approved_catalog_and_no_llm():
     app = AppTest.from_file(str(APP_FILE), default_timeout=25).run()
-    app.sidebar.radio(key="main_menu").set_value("스마트 관광 AI V2").run()
+    app.sidebar.radio(key="service_section").set_value("AI 관광 상담").run()
     assert not app.exception
     app.text_input(key="v2_question").set_value("여수 해상케이블카")
     app.button(key="v2_ask").click().run()
@@ -54,7 +54,9 @@ def test_v2_rag_search_uses_approved_catalog_and_no_llm():
 
 def test_v2_graph_button_runs_in_memory():
     app = AppTest.from_file(str(APP_FILE), default_timeout=25).run()
-    app.sidebar.radio(key="main_menu").set_value("스마트 관광 AI V2").run()
+    app.sidebar.radio(key="service_section").set_value("AI 여행 일정").run()
+    assert not app.exception
+    app.radio(key="v2_trip_mode").set_value("LangGraph AI 에이전트").run()
     assert not app.exception
     app.selectbox(key="v2_agent_region").set_value("여수시")
     app.selectbox(key="v2_agent_days").set_value(2)

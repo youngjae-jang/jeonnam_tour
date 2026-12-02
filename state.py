@@ -37,10 +37,11 @@ def init_filter_state(regions, categories, subcategories):
         st.session_state.view_mode = st.session_state.get("saved_view_mode", "카드")
     if "applied_filters" not in st.session_state:
         st.session_state.applied_filters = _snapshot()
-    if "active_menu" not in st.session_state:
-        st.session_state.active_menu = "관광지 검색"
-    if "main_menu" not in st.session_state:
-        st.session_state.main_menu = st.session_state.active_menu
+    if "active_section" not in st.session_state:
+        previous = st.session_state.get("active_menu", "관광지 탐색")
+        st.session_state.active_section = legacy_section(previous)
+    if "service_section" not in st.session_state:
+        st.session_state.service_section = st.session_state.active_section
     if "last_search_mode" not in st.session_state:
         st.session_state.last_search_mode = "filter"
     if "map_epoch" not in st.session_state:
@@ -103,3 +104,37 @@ def restore_main_menu():
     """Rehydrate the removed widget key when returning from a detail page."""
     if "main_menu" not in st.session_state:
         st.session_state.main_menu = st.session_state.get("active_menu", "관광지 검색")
+
+
+SERVICE_SECTIONS = (
+    "관광지 탐색", "AI 여행 일정", "AI 관광 상담", "축제·행사",
+    "이미지 AI", "관광 통계", "날씨 정보", "관리자",
+)
+
+
+def legacy_section(name):
+    """Normalize navigation saved by older app versions."""
+    aliases = {
+        "관광지 검색": "관광지 탐색",
+        "AI 여행 추천": "AI 여행 일정",
+        "관광 통계 대시보드": "관광 통계",
+        "스마트 관광 AI V2": "AI 관광 상담",
+    }
+    normalized = aliases.get(name, name)
+    return normalized if normalized in SERVICE_SECTIONS else "관광지 탐색"
+
+
+def save_service_section():
+    """Remember the section while the standalone detail page hides its selector."""
+    st.session_state.active_section = legacy_section(st.session_state.service_section)
+
+
+def restore_service_section():
+    """Recreate a removed widget key and migrate saved legacy menu values."""
+    if "service_section" not in st.session_state:
+        st.session_state.service_section = legacy_section(
+            st.session_state.get("active_section",
+                                 st.session_state.get("active_menu", "관광지 탐색"))
+        )
+    else:
+        st.session_state.service_section = legacy_section(st.session_state.service_section)
