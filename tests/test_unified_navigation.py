@@ -1,6 +1,5 @@
 """Regression coverage for unified top-level navigation and detail state restoration."""
 from unittest.mock import patch
-from types import SimpleNamespace
 
 from state import SERVICE_SECTIONS, legacy_section, save_service_section, restore_service_section
 
@@ -29,8 +28,8 @@ def test_legacy_navigation_migration():
 
 
 def test_detail_navigation_restores_same_section():
-    state = {"service_section": "AI 여행 일정"}
-    with patch("state.st.session_state", State(state)):
+    state = State({"service_section": "AI 여행 일정"})
+    with patch("state.st.session_state", state):
         save_service_section()
         assert state["active_section"] == "AI 여행 일정"
         del state["service_section"]
@@ -39,14 +38,14 @@ def test_detail_navigation_restores_same_section():
 
 
 def test_detail_navigation_restores_migrated_previous_menu():
-    state = {"active_menu": "관광지 검색"}
+    state = State({"active_menu": "관광지 검색"})
     with patch("state.st.session_state", state):
         restore_service_section()
         assert state["service_section"] == "관광지 탐색"
 
 
 def test_unknown_saved_section_is_safe():
-    state = {"service_section": "removed feature"}
+    state = State({"service_section": "removed feature"})
     with patch("state.st.session_state", state):
         restore_service_section()
         assert state["service_section"] == "관광지 탐색"
