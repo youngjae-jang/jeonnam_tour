@@ -14,7 +14,7 @@ from services.tour_live_data import tourism_metrics, weather_for_record
 from services.festival_service import load_festivals, search_festivals, festival_status, local_today
 from config import BASE_DIR
 from services.travel_request import parse_travel_request
-from services.usage_store import record_event, usage_summary, estimate_cost_usd
+from services.usage_store import record_event, usage_summary, usage_daily, model_cost_breakdown
 
 
 @st.cache_resource(show_spinner="로컬 CLIP 모델을 로딩하는 중입니다…")
@@ -295,12 +295,49 @@ def _render_admin():
         st.metric("사용 이벤트", sum(r["calls"] for r in rows))
         st.metric("확인된 입력 토큰", sum(r["input_tokens"] for r in rows))
         st.metric("확인된 출력 토큰", sum(r["output_tokens"] for r in rows))
-        cost = estimate_cost_usd(rows)
-        if cost is None:
-            st.caption("비용 추정은 단가 환경변수를 설정한 경우에만 표시합니다.")
+        st.markdown("**일자별 서비스 이용 통계 (UTC 기준)**")
+        daily = usage_daily()
+        if daily:
+            import pandas as pd
+            frame = pd.DataFrame(daily)
+            trend = frame.pivot_table(index="date_utc", columns="event_type",
+                                      values="calls", aggfunc="sum", fill_value=0)
+            st.line_chart(trend)
+            st.dataframe(frame, hide_index=True, use_container_width=True)
         else:
-            st.metric("설정 단가 기준 추정 비용", f"USD {cost:.4f}")
-        st.caption("토큰 미계측 호출은 0으로 기록됩니다. 이벤트 횟수와 실제 API 호출 횟수는 다를 수 있습니다.")
+            st.info("누적된 이용 기록이 없습니다.")
+
+        st.markdown("**모델별 토큰·비용 추정**")
+        import json
+        import math
+        pricing = {}
+        raw_pricing = os.getenv("TOUR_MODEL_PRICING_JSON", "")
+        if raw_pricing:
+            try:
+                loaded = json.loads(raw_pricing)
+                if not isinstance(loaded, dict):
+                    raise ValueError("요금표는 JSON 객체여야 합니다.")
+                for model, values in loaded.items():
+                    if not isinstance(values, (list, tuple)) or len(values) != 2:
+                        raise ValueError("모델 요금은 [입력단가, 출력단가]여야 합니다.")
+                    rates = tuple(float(x) for x in values)
+                    if not all(math.isfinite(x) and 0 <= x < 10000 for x in rates):
+                        raise ValueError("요금이 올바르지 않습니다.")
+                    pricing[str(model)] = rates
+            except (ValueError, TypeError) as exc:
+                st.warning(f"모델별 요금 환경변수를 확인하세요: {exc}")
+        by_model = model_cost_breakdown(rows, pricing)
+        if by_model:
+            st.dataframe(by_model, hide_index=True, use_container_width=True)
+            estimated = [r["estimated_usd"] for r in by_model if r["estimated_usd"] is not None]
+            if estimated:
+                st.metric("계측·단가확인 모델의 추정 비용", f"USD {sum(estimated):.4f}")
+            if any(r["estimated_usd"] is None for r in by_model):
+                st.warning("일부 모델의 요금이 설정되지 않았습니다. 총 청구액을 의미하지 않습니다.")
+        else:
+            st.info("LLM 사용 기록이 없습니다.")
+        st.caption("정확한 비용은 OpenAI 사용량·청구 내역을 확인하세요. 토큰 미계측 호출은 0으로 표시됩니다.")
+        st.caption("로컬 SQLite 파일은 다중 서버/클라우드 재시작 시 영속성을 보장하지 않습니다.")
     except (OSError, ValueError) as exc:
         st.error(f"DB 조회 실패: {exc}")
 
