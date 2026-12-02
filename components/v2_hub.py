@@ -274,7 +274,7 @@ def _render_admin():
         return
     import hmac
     entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
-    if not hmac.compare_digest(entered, configured):
+    if not hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
         st.info("관리자 암호가 필요합니다.")
         return
     try:
