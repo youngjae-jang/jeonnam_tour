@@ -44,7 +44,7 @@ def search_missing_description(title: str, region: str, address: str = "", *,
         from openai import OpenAI
         client = OpenAI(timeout=30.0, max_retries=1)
     response = client.responses.create(
-        model=model or os.getenv("TOUR_WEB_SEARCH_MODEL", "gpt-5.4"),
+        model=model or os.getenv("TOUR_WEB_SEARCH_MODEL", "gpt-4.1-mini"),
         tools=[{"type": "web_search", "search_context_size": "low"}],
         tool_choice="required",
         input=[
