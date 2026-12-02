@@ -273,21 +273,39 @@ def _render_admin():
         st.warning("TOUR_ADMIN_PASSWORD가 설정되지 않았습니다.")
         return
     import hmac
-    if not st.session_state.get("v2_admin_authenticated", False):
+    import hashlib
+    # Session authentication is invalidated automatically when the configured
+    # server-side password changes. No plaintext password is stored in state.
+    password_version = hashlib.sha256(configured.encode("utf-8")).hexdigest()
+    authenticated = hmac.compare_digest(
+        str(st.session_state.get("v2_admin_password_version", "")),
+        password_version,
+    )
+    if not authenticated:
+        if st.session_state.get("v2_admin_password_version"):
+            st.session_state.pop("v2_admin_password_version", None)
+        failures = int(st.session_state.get("v2_admin_failures", 0))
+        if failures >= 5:
+            st.error("로그인 실패 횟수가 많습니다. 관리자 화면을 다시 이용하려면 새 브라우저 세션으로 접속하세요.")
+            return
         with st.form("v2_admin_login_form"):
             entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
             submitted = st.form_submit_button("관리자 로그인")
         if submitted:
             if hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
-                st.session_state["v2_admin_authenticated"] = True
+                st.session_state["v2_admin_password_version"] = password_version
+                st.session_state["v2_admin_failures"] = 0
+                st.session_state.pop("v2_admin_password", None)
                 st.rerun()
             else:
+                st.session_state["v2_admin_failures"] = failures + 1
                 st.error("관리자 암호가 올바르지 않습니다.")
         else:
             st.info("암호 입력 후 Enter 또는 관리자 로그인 버튼을 누르세요.")
         return
     if st.button("관리자 로그아웃", key="v2_admin_logout"):
-        st.session_state["v2_admin_authenticated"] = False
+        st.session_state.pop("v2_admin_password_version", None)
+        st.session_state.pop("v2_admin_password", None)
         st.rerun()
     try:
         rows = usage_summary()
