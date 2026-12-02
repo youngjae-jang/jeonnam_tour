@@ -58,3 +58,37 @@ def estimate_cost_usd(rows):
         return None
     return sum((r["input_tokens"] * input_rate + r["output_tokens"] * output_rate)
                / 1_000_000 for r in rows)
+
+def usage_daily(*, path=None):
+    """UTC dates; daily event counts and token totals without personal identifiers."""
+    with _connect(path) as db:
+        rows = db.execute(
+            """SELECT substr(created_at,1,10), event_type, COUNT(*),
+                      SUM(input_tokens), SUM(output_tokens)
+               FROM usage_events
+               GROUP BY substr(created_at,1,10), event_type
+               ORDER BY substr(created_at,1,10), event_type"""
+        ).fetchall()
+    return [{"date_utc": r[0], "event_type": r[1], "calls": r[2],
+             "input_tokens": r[3], "output_tokens": r[4]} for r in rows]
+
+
+def model_cost_breakdown(rows, rates):
+    """Rates: {model: (input USD / million, output USD / million)}.
+    Returns None for unpriced models, rather than claiming complete billing.
+    """
+    result = []
+    for r in rows:
+        if r["event_type"] != "llm_call":
+            continue
+        model = r["model"]
+        pair = rates.get(model)
+        if pair is None:
+            usd = None
+        else:
+            a, b = pair
+            if not (0 <= a < 10000 and 0 <= b < 10000):
+                raise ValueError("토큰 단가가 범위를 벗어났습니다.")
+            usd = (r["input_tokens"] * a + r["output_tokens"] * b) / 1_000_000
+        result.append({**r, "estimated_usd": usd})
+    return result
