@@ -3,7 +3,7 @@ import os
 import streamlit as st
 from config import DATA_FILE, get_restaurant_api_key
 from data_service import load_data, apply_filters, service_tours
-from state import init_filter_state, save_view_mode, save_main_menu, restore_main_menu
+from state import init_filter_state, save_view_mode, save_service_section, restore_service_section
 from filters import render_sidebar
 from views import render_header, render_metrics, render_table, render_quality
 from components.tour_card import render_cards, render_detail, PAGE_SIZE
@@ -38,9 +38,13 @@ def main():
     init_filter_state(regions, categories, subcategories)
 
     if st.session_state.current_page != "detail":
-        restore_main_menu()
+        restore_service_section()
         with st.sidebar:
-            st.radio("메뉴", ["관광지 검색", "AI 여행 추천", "관광 통계 대시보드", "스마트 관광 AI V2"], key="main_menu", on_change=save_main_menu)
+            st.markdown("### 스마트 관광 AI V2")
+            st.radio("서비스 메뉴", [
+                "관광지 탐색", "AI 여행 일정", "AI 관광 상담", "축제·행사",
+                "이미지 AI", "관광 통계", "날씨 정보", "관리자"
+            ], key="service_section", on_change=save_service_section)
     if st.session_state.current_page == "detail":
         try:
             secrets = st.secrets
@@ -49,16 +53,23 @@ def main():
         render_detail(service_df, get_restaurant_api_key(secrets))
         return
 
-    if st.session_state.get("main_menu") == "관광 통계 대시보드":
+    section = st.session_state.get("service_section", "관광지 탐색")
+    if section == "관광 통계":
         from components.statistics_dashboard import render_tourism_statistics
         render_tourism_statistics(service_df, raw_df)
         return
-    if st.session_state.get("main_menu") == "스마트 관광 AI V2":
-        from components.v2_hub import render_v2_hub
-        render_v2_hub(service_df)
+    if section in ("AI 관광 상담", "축제·행사", "이미지 AI", "날씨 정보", "관리자"):
+        from components.v2_hub import render_v2_section
+        render_v2_section(service_df, section)
         return
-
-    if st.session_state.get("main_menu") == "AI 여행 추천":
+    if section == "AI 여행 일정":
+        st.header("AI 여행 일정")
+        mode = st.radio("일정 추천 방식", ["기본 일정 추천", "LangGraph AI 에이전트"],
+                        key="v2_trip_mode", horizontal=True)
+        if mode == "LangGraph AI 에이전트":
+            from components.v2_hub import render_v2_section
+            render_v2_section(service_df, "AI 여행 에이전트")
+            return
         semantic = None
         if os.getenv("OPENAI_API_KEY"):
             try:
@@ -71,7 +82,6 @@ def main():
                 semantic = None
         render_itinerary_page(service_df, semantic=semantic)
         return
-
     render_sidebar(regions, categories, subcategories)
     saved = st.session_state.applied_filters
     filtered = apply_filters(
