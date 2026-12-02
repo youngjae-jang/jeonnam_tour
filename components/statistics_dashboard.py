@@ -91,6 +91,8 @@ def render_tourism_statistics(approved_df: pd.DataFrame, raw_df: pd.DataFrame | 
             items = load_festivals(festival_file)
             area = st.selectbox("축제 지역 범위", ["전체", "전남", "광주"], key="stats_festival_area")
             festival_names = sorted({f.region for f in items if area == "전체" or f.area == area})
+            if st.session_state.get("stats_festival_region", "전체") not in ["전체"] + festival_names:
+                st.session_state["stats_festival_region"] = "전체"
             festival_region = st.selectbox("축제 시군구", ["전체"] + festival_names, key="stats_festival_region")
             region_filter = "" if festival_region == "전체" else festival_region
             festival_monthly = festival_month_counts(items, area=area, region=region_filter)
