@@ -378,3 +378,49 @@ def render_v2_hub(approved_df):
 
     with tabs[5]:
         _render_admin()
+
+
+def _render_weather_only(catalog):
+    """Weather is deliberately separate from the tourism statistics dashboard."""
+    st.subheader("관광지별 날씨 정보")
+    region_df = catalog.dataframe()
+    valid = region_df.loc[
+        region_df["latitude"].between(33, 36)
+        & region_df["longitude"].between(125, 128.2)
+    ]
+    if valid.empty:
+        st.info("날씨를 조회할 수 있는 관광지 좌표가 없습니다.")
+        return
+    options = {str(row["contentid"]): f"{row['title']} ({row['region']})"
+               for _, row in valid.iterrows()}
+    selected = st.selectbox("날씨 확인 관광지", list(options),
+                            format_func=lambda key: options[key],
+                            key="v2_weather_only_location")
+    if st.button("현재 날씨 조회", key="v2_weather_only_run"):
+        try:
+            result = weather_for_record(catalog, selected)
+            if result is None:
+                st.info("기상 조회 가능한 좌표가 없습니다.")
+            else:
+                st.write(f"기온: {result.temperature_c}°C · 풍속: {result.wind_kmh} km/h")
+                st.caption(f"{result.source} · 기상 기준: {result.observed_at} · 조회: {result.retrieved_at}")
+        except Exception as exc:
+            st.warning(f"날씨 정보를 조회하지 못했습니다: {exc}")
+    st.caption("기상 정보는 실시간 안전 보증이나 여행지 운영 여부를 의미하지 않습니다.")
+
+
+def render_v2_section(approved_df, section: str):
+    """Render one V2 feature; top-level navigation lives in app.py."""
+    catalog = TourCatalog(approved_df)
+    regions = _regional_options(catalog)
+    sections = {
+        "AI 관광 상담": lambda: _render_chat(catalog, regions),
+        "AI 여행 에이전트": lambda: _render_graph(catalog, regions),
+        "축제·행사": _render_festivals,
+        "이미지 AI": lambda: _render_image(catalog),
+        "날씨 정보": lambda: _render_weather_only(catalog),
+        "관리자": _render_admin,
+    }
+    if section not in sections:
+        raise ValueError(f"지원하지 않는 통합 서비스 메뉴: {section}")
+    sections[section]()
