@@ -63,7 +63,7 @@ def test_itinerary_menu_back_from_detail_preserves_plan():
     app.button(key="back_to_search").click().run()
     assert not app.exception
     assert app.session_state["service_section"] == "AI 여행 일정"
-    assert app.session_state["active_menu"] == "AI 여행 추천"
+    assert app.session_state["active_section"] == "AI 여행 일정"
     assert app.session_state["trip_plan"].days == plan.days
 
 
