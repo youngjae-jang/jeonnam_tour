@@ -273,10 +273,22 @@ def _render_admin():
         st.warning("TOUR_ADMIN_PASSWORD가 설정되지 않았습니다.")
         return
     import hmac
-    entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
-    if not hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
-        st.info("관리자 암호가 필요합니다.")
+    if not st.session_state.get("v2_admin_authenticated", False):
+        with st.form("v2_admin_login_form"):
+            entered = st.text_input("관리자 암호", type="password", key="v2_admin_password")
+            submitted = st.form_submit_button("관리자 로그인")
+        if submitted:
+            if hmac.compare_digest(entered.encode("utf-8"), configured.encode("utf-8")):
+                st.session_state["v2_admin_authenticated"] = True
+                st.rerun()
+            else:
+                st.error("관리자 암호가 올바르지 않습니다.")
+        else:
+            st.info("암호 입력 후 Enter 또는 관리자 로그인 버튼을 누르세요.")
         return
+    if st.button("관리자 로그아웃", key="v2_admin_logout"):
+        st.session_state["v2_admin_authenticated"] = False
+        st.rerun()
     try:
         rows = usage_summary()
         st.dataframe(rows, hide_index=True, use_container_width=True)
