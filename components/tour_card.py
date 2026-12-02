@@ -83,9 +83,10 @@ def render_detail(df, restaurant_api_key=""):
         st.image(tour["firstimage"], use_container_width=True)
     else:
         st.info("등록된 사진이 없습니다.")
-    description = str(tour.get("description", "")).strip()
-    if description and description.lower() not in ("nan", "none"):
-        st.write(description)
+    from services.detail_web_search import missing_description
+    description = tour.get("description", "")
+    if not missing_description(description):
+        st.write(str(description).strip())
     else:
         st.caption("원본 데이터에 상세 소개가 없어 기본 정보만 표시합니다.")
         st.markdown("**AI 웹 검색으로 상세정보 보완**")
