@@ -307,6 +307,10 @@ def _render_admin(approved_df=None):
         return
     if st.button("관리자 로그아웃", key="v2_admin_logout"):
         logout(st.session_state)
+        st.session_state.pop("v2_answer_reviews", None)
+        for key in ("v2_review_question", "v2_review_answer", "v2_review_sources",
+                    "v2_review_note", "v2_review_fact", "v2_review_evidence"):
+            st.session_state.pop(key, None)
         st.rerun()
     try:
         rows = usage_summary()
