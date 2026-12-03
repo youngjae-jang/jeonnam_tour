@@ -40,6 +40,16 @@ def _render_chat(catalog, regions):
                 use_llm=explain, limit=5,
             )
             st.write(result.answer)
+            if result.used_llm and result.sources:
+                from services.golden_query_evaluation import audit_answer_references
+                audit = audit_answer_references(
+                    result.answer, {str(r.contentid) for r in result.sources}
+                )
+                if audit["unexpected_ids"]:
+                    st.warning("AI 답변에 검색 출처와 일치하지 않는 관광지 ID가 있습니다. 출처를 확인하세요.")
+                    st.caption("미확인 ID: " + ", ".join(audit["unexpected_ids"]))
+                else:
+                    st.caption("답변의 명시적 관광지 ID가 검색 출처와 충돌하지 않았습니다. 내용의 사실성을 보증하는 검사는 아닙니다.")
             record_event('rag_answer')
             st.caption(f"검색 방식: {result.retrieval_mode} · 확인된 출처: {len(result.sources)}건")
             if result.sources:
@@ -393,6 +403,65 @@ def _render_admin(approved_df=None):
                 st.dataframe(failures, hide_index=True, use_container_width=True)
             st.download_button("질문 평가 전체 CSV", frame.to_csv(index=False).encode("utf-8-sig"),
                                "jeonnam_natural_query_eval.csv", "text/csv", key="v2_natural_eval_download")
+        st.divider()
+        st.subheader("검토형 관광 질문 평가 · CSV 골든셋")
+        st.caption("관리자가 검토한 질문·기대 관광지 ID를 CSV로 업로드해 오프라인으로 평가합니다. 입력 파일은 서버에 저장하지 않습니다.")
+        st.download_button(
+            "골든셋 CSV 양식 내려받기",
+            "question,expected_contentid,region\n여수 해상케이블카는 어디에 있나요?,1997202,여수시\n".encode("utf-8-sig"),
+            file_name="tourism_questions_template.csv", mime="text/csv",
+            key="v2_golden_template",
+        )
+        uploaded_golden = st.file_uploader(
+            "검토 완료 질문 CSV (UTF-8, 최대 64KB, 최대 100행)",
+            type=["csv"], key="v2_golden_upload"
+        )
+        if st.button("검토형 질문 평가 실행", key="v2_golden_run"):
+            st.session_state.pop("v2_golden_rows", None)
+            st.session_state.pop("v2_golden_summary", None)
+            if uploaded_golden is None:
+                st.warning("먼저 검토 완료된 질문 CSV를 업로드하세요.")
+            else:
+                try:
+                    from services.golden_query_evaluation import (
+                        parse_golden_csv, evaluate_golden_questions, summary_golden)
+                    from services.tour_catalog import TourCatalog
+                    catalog = TourCatalog(approved_df)
+                    cases = parse_golden_csv(uploaded_golden.getvalue(), catalog)
+                    with st.spinner("질문 검색 평가 중..."):
+                        checks = evaluate_golden_questions(catalog, cases)
+                    st.session_state["v2_golden_rows"] = [
+                        {"질문": x.question, "지역": x.region,
+                         "기대 관광지 ID": x.expected_contentid,
+                         "검색 1위 ID": x.first_contentid,
+                         "Top-1 성공": x.top1, "Top-5 성공": x.top5,
+                         "승인 ID 안전": x.approved_only, "지역 안전": x.region_safe,
+                         "평가 결과": x.reason} for x in checks
+                    ]
+                    st.session_state["v2_golden_summary"] = summary_golden(checks)
+                except ValueError as exc:
+                    st.error(f"평가 입력 또는 실행 오류: {exc}")
+        if "v2_golden_summary" in st.session_state:
+            import pandas as pd
+            score = st.session_state["v2_golden_summary"]
+            g1, g2, g3, g4 = st.columns(4)
+            g1.metric("평가 문항", score["cases"])
+            g2.metric("Top-1", f'{score["top1_percent"]}%')
+            g3.metric("Top-5", f'{score["top5_percent"]}%')
+            g4.metric("실패·미적중", score["failure_count"])
+            if not score["safe"]:
+                st.error("출처 ID 또는 지역 범위를 위반한 검색 결과가 있습니다.")
+            result_df = pd.DataFrame(st.session_state["v2_golden_rows"])
+            st.dataframe(result_df, hide_index=True, use_container_width=True)
+            if score["failure_count"]:
+                st.markdown("**검색 실패 사례**")
+                st.dataframe(result_df[result_df["평가 결과"] != "정상"],
+                             hide_index=True, use_container_width=True)
+            st.download_button("검토형 평가 CSV 다운로드",
+                result_df.to_csv(index=False).encode("utf-8-sig"),
+                file_name="tourism_golden_evaluation.csv", mime="text/csv",
+                key="v2_golden_export")
+            st.caption("Top-1/Top-5는 검색 적중률입니다. AI 답변 문장의 사실성은 별도 전문가 검토가 필요합니다.")
         st.divider()
         st.subheader("관광 검색 품질 평가 · 로컬 전용")
         st.caption("승인된 관광지 고유 명칭 30개로 BM25 기반 정확한 이름 검색 성공률을 검사합니다. AI 생성 답변의 사실성이나 실제 사용자 검색 품질을 평가하는 것은 아닙니다.")
