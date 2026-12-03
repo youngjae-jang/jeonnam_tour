@@ -266,7 +266,7 @@ def _render_festivals():
         st.caption("취소·일정 변경·운영시간은 주최기관 공지를 확인하세요.")
 
 
-def _render_admin():
+def _render_admin(approved_df=None):
     st.subheader("관리자 사용량 모니터링")
     from services.admin_auth import (admin_password, is_authenticated,
                                      remaining_lock_seconds, attempt_login, logout)
@@ -350,6 +350,30 @@ def _render_admin():
             st.info("LLM 사용 기록이 없습니다.")
         st.caption("정확한 비용은 OpenAI 사용량·청구 내역을 확인하세요. 토큰 미계측 호출은 0으로 표시됩니다.")
         st.caption("로컬 SQLite 파일은 다중 서버/클라우드 재시작 시 영속성을 보장하지 않습니다.")
+        st.divider()
+        st.subheader("서비스 검증 센터 · 읽기 전용")
+        st.caption("데이터·설정·축제 자료의 점검 결과입니다. 외부 API 호출이나 CSV 수정은 하지 않습니다.")
+        if st.button("품질 및 설정 점검 실행", key="v2_admin_quality_check"):
+            from services.quality_checks import build_quality_report
+            from config import get_restaurant_api_key
+            from config import BASE_DIR
+            festival_csv = BASE_DIR / "data" / "festivals_region_2026.csv"
+            report = build_quality_report(
+                approved_df,
+                festival_file=festival_csv,
+                api_key_present=bool(os.getenv("OPENAI_API_KEY")),
+                restaurant_key_present=bool(get_restaurant_api_key(secrets)),
+                admin_password_present=bool(configured),
+            )
+            st.session_state["v2_quality_report"] = report
+        report = st.session_state.get("v2_quality_report")
+        if report:
+            import pandas as pd
+            report_frame = pd.DataFrame(report)
+            st.dataframe(report_frame, hide_index=True, use_container_width=True)
+            st.download_button("검증 결과 CSV 다운로드", report_frame.to_csv(index=False).encode("utf-8-sig"),
+                               "jeonnam_quality_report.csv", "text/csv", key="v2_quality_export")
+            st.caption("설정됨은 실제 API 연결 성공을 뜻하지 않습니다. 실시간 외부 연동은 별도 수동 검증이 필요합니다.")
     except (OSError, ValueError) as exc:
         st.error(f"DB 조회 실패: {exc}")
 
@@ -415,7 +439,7 @@ def render_v2_section(approved_df, section: str):
         "축제·행사": _render_festivals,
         "이미지 AI": lambda: _render_image(catalog),
         "날씨 정보": lambda: _render_weather_only(catalog),
-        "관리자": _render_admin,
+        "관리자": lambda: _render_admin(approved_df),
     }
     if section not in sections:
         raise ValueError(f"지원하지 않는 통합 서비스 메뉴: {section}")
