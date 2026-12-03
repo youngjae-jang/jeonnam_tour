@@ -368,6 +368,42 @@ def _render_admin(approved_df=None):
         st.caption("정확한 비용은 OpenAI 사용량·청구 내역을 확인하세요. 토큰 미계측 호출은 0으로 표시됩니다.")
         st.caption("로컬 SQLite 파일은 다중 서버/클라우드 재시작 시 영속성을 보장하지 않습니다.")
         st.divider()
+        st.subheader("자유형 관광 질문 검색 평가 · 오프라인")
+        st.caption("등록 관광지명을 사용해 생성한 설명·위치·여행 질문 30개로 검색 적중률과 실패 유형을 분석합니다. 실제 사용자 질문이나 AI 생성 답변의 사실성 검증은 아닙니다.")
+        if st.button("자유형 질문 평가 실행", key="v2_natural_eval_run"):
+            from services.conversational_evaluation import evaluate_conversational_queries, summarize_conversational
+            from services.tour_catalog import TourCatalog
+            with st.spinner("오프라인 질문 검색 평가 중..."):
+                checks = evaluate_conversational_queries(TourCatalog(approved_df), limit=30)
+            st.session_state["v2_natural_eval_rows"] = [
+                {"질문": x.question, "지역": x.region, "질문 유형": x.pattern,
+                 "기대 ID": x.expected_id, "검색 1위 ID": x.first_id,
+                 "Top-1 성공": x.top1, "Top-5 성공": x.top5,
+                 "승인 ID 안전": x.source_safe, "지역 안전": x.region_safe,
+                 "실패 유형": x.failure_reason} for x in checks
+            ]
+            st.session_state["v2_natural_eval_summary"] = summarize_conversational(checks)
+        if "v2_natural_eval_summary" in st.session_state:
+            import pandas as pd
+            score = st.session_state["v2_natural_eval_summary"]
+            n1, n2, n3, n4 = st.columns(4)
+            n1.metric("평가 문항", score["cases"])
+            n2.metric("Top-1", f'{score["top1_percent"]}%')
+            n3.metric("Top-5", f'{score["top5_percent"]}%')
+            n4.metric("오류·미적중", score["failure_count"])
+            if not score["all_approved"] or not score["all_in_region"]:
+                st.error("승인 관광지 ID 또는 선택 지역 경계를 위반한 검색 결과가 있습니다.")
+            frame = pd.DataFrame(st.session_state["v2_natural_eval_rows"])
+            st.dataframe(frame, hide_index=True, use_container_width=True)
+            failures = frame[frame["실패 유형"] != "정상"]
+            st.markdown("**실패 사례 분석**")
+            if failures.empty:
+                st.success("이번 평가 문항에서 미적중 사례가 없습니다.")
+            else:
+                st.dataframe(failures, hide_index=True, use_container_width=True)
+            st.download_button("질문 평가 전체 CSV", frame.to_csv(index=False).encode("utf-8-sig"),
+                               "jeonnam_natural_query_eval.csv", "text/csv", key="v2_natural_eval_download")
+        st.divider()
         st.subheader("검토형 관광 질문 평가 · CSV 골든셋")
         st.caption("관리자가 검토한 질문·기대 관광지 ID를 CSV로 업로드해 오프라인으로 평가합니다. 입력 파일은 서버에 저장하지 않습니다.")
         st.download_button(
