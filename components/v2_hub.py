@@ -358,6 +358,54 @@ def _render_admin(approved_df=None):
         st.caption("정확한 비용은 OpenAI 사용량·청구 내역을 확인하세요. 토큰 미계측 호출은 0으로 표시됩니다.")
         st.caption("로컬 SQLite 파일은 다중 서버/클라우드 재시작 시 영속성을 보장하지 않습니다.")
         st.divider()
+        st.subheader("관광 AI 답변 사실성·근거 수동 검토")
+        st.caption("관리자가 검색 결과와 신뢰할 수 있는 원천 자료를 직접 비교하여 사실성·근거 일치를 판정합니다. 내용은 현재 세션에만 보관하며 저장소나 DB에 저장하지 않습니다.")
+        with st.form("v2_answer_review_form"):
+            review_question = st.text_area("검토할 관광 질문 (최대 500자)", key="v2_review_question")
+            review_answer = st.text_area("검토할 AI 답변 (최대 5000자)", key="v2_review_answer", height=140)
+            review_sources = st.text_input("답변 검색에 사용한 관광지 ID (쉼표 구분)", key="v2_review_sources", placeholder="1997202")
+            review_fact = st.selectbox("사실성 판단", ["판단 보류", "확인됨", "오류 있음"], key="v2_review_fact")
+            review_evidence = st.selectbox("근거 자료와 일치", ["판단 보류", "일치", "불일치"], key="v2_review_evidence")
+            review_note = st.text_area("검토 메모 / 확인한 자료 (최대 1000자)", key="v2_review_note")
+            review_submitted = st.form_submit_button("검토 결과 추가")
+        if review_submitted:
+            from services.answer_review import make_review, MAX_REVIEWS
+            try:
+                previous = st.session_state.get("v2_answer_reviews", [])
+                if len(previous) >= MAX_REVIEWS:
+                    st.warning("세션당 최대 100건입니다. CSV를 다운로드한 뒤 초기화하세요.")
+                else:
+                    entry = make_review(
+                        TourCatalog(approved_df), question=review_question,
+                        answer=review_answer, source_ids=review_sources,
+                        fact_judgment=review_fact, evidence_judgment=review_evidence,
+                        notes=review_note,
+                    )
+                    st.session_state["v2_answer_reviews"] = [*previous, entry]
+                    st.success("검토 결과를 현재 브라우저 세션에 추가했습니다.")
+            except ValueError as exc:
+                st.error(f"검토 입력 오류: {exc}")
+        answer_reviews = st.session_state.get("v2_answer_reviews", [])
+        if answer_reviews:
+            from services.answer_review import review_summary, export_reviews_csv
+            import pandas as pd
+            review_counts = review_summary(answer_reviews)
+            r1, r2, r3, r4 = st.columns(4)
+            r1.metric("검토 건수", review_counts["검토 건수"])
+            r2.metric("사실 오류", review_counts["사실 오류"])
+            r3.metric("근거 불일치", review_counts["근거 불일치"])
+            r4.metric("ID 검토 필요", review_counts["출처 ID 검토 필요"])
+            st.dataframe(pd.DataFrame(answer_reviews), hide_index=True, use_container_width=True)
+            st.download_button(
+                "수동 검토 CSV 다운로드", export_reviews_csv(answer_reviews),
+                file_name="jeonnam_answer_reviews.csv", mime="text/csv",
+                key="v2_review_export",
+            )
+            if st.button("현재 세션 검토 기록 초기화", key="v2_review_clear"):
+                st.session_state.pop("v2_answer_reviews", None)
+                st.rerun()
+            st.caption("이 자료는 질문과 답변 원문을 포함하므로 다운로드 파일을 외부에 공개하지 마세요.")
+        st.divider()
         st.subheader("관광 검색 품질 평가 · 로컬 전용")
         st.caption("승인된 관광지 고유 명칭 30개로 BM25 기반 정확한 이름 검색 성공률을 검사합니다. AI 생성 답변의 사실성이나 실제 사용자 검색 품질을 평가하는 것은 아닙니다.")
         if st.button("오프라인 검색 평가 실행", key="v2_admin_eval_run"):
