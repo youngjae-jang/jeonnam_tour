@@ -235,6 +235,13 @@ def _render_festivals():
         st.error(f"축제 데이터 오류: {exc}")
         return
     today = local_today()
+    from services.festival_service import festival_snapshot_overview
+    coverage = festival_snapshot_overview(items, as_of=today)
+    st.caption(f"CSV에 기록된 행사 기간: {coverage['first']} ~ {coverage['last']} · {coverage['count']}건")
+    if coverage["historical_only"]:
+        st.warning("모든 등록 행사가 현재 날짜 이전에 종료된 과거 자료입니다. 최신 행사 일정으로 사용하지 마세요.")
+    else:
+        st.info("현재 또는 미래 날짜에 겹치는 기록이 있어도 실제 개최 여부는 확인되지 않았습니다.")
     area = st.selectbox("행사 지역 범위", ["전남", "광주", "전체"], key="v2_festival_area")
     regions = sorted({item.region for item in items if area == "전체" or item.area == area})
     region = st.selectbox("시·군·구", ["전체"] + regions, key="v2_festival_region")
@@ -350,6 +357,33 @@ def _render_admin(approved_df=None):
             st.info("LLM 사용 기록이 없습니다.")
         st.caption("정확한 비용은 OpenAI 사용량·청구 내역을 확인하세요. 토큰 미계측 호출은 0으로 표시됩니다.")
         st.caption("로컬 SQLite 파일은 다중 서버/클라우드 재시작 시 영속성을 보장하지 않습니다.")
+        st.divider()
+        st.subheader("관광 검색 품질 평가 · 로컬 전용")
+        st.caption("승인된 관광지 고유 명칭 30개로 BM25 기반 정확한 이름 검색 성공률을 검사합니다. AI 생성 답변의 사실성이나 실제 사용자 검색 품질을 평가하는 것은 아닙니다.")
+        if st.button("오프라인 검색 평가 실행", key="v2_admin_eval_run"):
+            from services.search_evaluation import evaluate_retrieval, summarize_retrieval
+            from services.tour_catalog import TourCatalog
+            with st.spinner("관광지 검색 평가 중..."):
+                checks = evaluate_retrieval(TourCatalog(approved_df), limit=30)
+            st.session_state["v2_retrieval_eval_rows"] = [
+                {"질문": x.query, "기대 ID": x.expected_id, "첫 번째 ID": x.first_id,
+                 "Top-1 성공": x.matched_top1, "Top-5 성공": x.matched_top5,
+                 "승인 ID만 사용": x.source_safe} for x in checks
+            ]
+            st.session_state["v2_retrieval_eval_summary"] = summarize_retrieval(checks)
+        if "v2_retrieval_eval_summary" in st.session_state:
+            score = st.session_state["v2_retrieval_eval_summary"]
+            a1, a2, a3 = st.columns(3)
+            a1.metric("평가 문항", score["cases"])
+            a2.metric("Top-1", f'{score["top1_percent"]}%')
+            a3.metric("Top-5", f'{score["top5_percent"]}%')
+            if not score["source_safe"]:
+                st.error("승인된 관광지 목록 밖 ID가 검색 결과에 포함되었습니다.")
+            import pandas as pd
+            eval_frame = pd.DataFrame(st.session_state["v2_retrieval_eval_rows"])
+            st.dataframe(eval_frame, hide_index=True, use_container_width=True)
+            st.download_button("검색 평가 CSV 다운로드", eval_frame.to_csv(index=False).encode("utf-8-sig"),
+                               "jeonnam_search_evaluation.csv", "text/csv", key="v2_eval_download")
         st.divider()
         st.subheader("서비스 검증 센터 · 읽기 전용")
         st.caption("데이터·설정·축제 자료의 점검 결과입니다. 외부 API 호출이나 CSV 수정은 하지 않습니다.")

@@ -115,3 +115,19 @@ def festival_quality(items: tuple[Festival, ...], *, as_of: date) -> dict[str, i
         "자료상 기간 중": sum(x.start <= as_of <= x.end for x in items),
         "자료상 예정": sum(x.start > as_of for x in items),
     }
+
+
+
+def festival_snapshot_overview(items: tuple[Festival, ...], *, as_of: date) -> dict[str, object]:
+    """Summarize dated records without claiming live or confirmed festival status."""
+    if not items:
+        return {"count": 0, "first": None, "last": None, "remaining": 0, "historical_only": True}
+    first = min(item.start for item in items)
+    last = max(item.end for item in items)
+    return {
+        "count": len(items),
+        "first": first,
+        "last": last,
+        "remaining": sum(item.end >= as_of for item in items),
+        "historical_only": last < as_of,
+    }
